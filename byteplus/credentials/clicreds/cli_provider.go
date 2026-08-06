@@ -21,6 +21,7 @@ const (
 	modeSSO                = "sso"
 	modeAK                 = "ak"
 	modeRamRoleArn         = "ramrolearn"
+	modeIamRole            = "iamrole"
 	modeOIDC               = "oidc"
 	modeEcsRole            = "ecsrole"
 	modeConsoleLogin       = "console-login"
@@ -194,7 +195,7 @@ func (p *CliProvider) Retrieve() (credentials.Value, error) {
 		return p.retrieveAK(profile, profileName, configPath)
 	case modeSSO:
 		return p.retrieveSSO(profile, profileName, configPath, cfg)
-	case modeRamRoleArn:
+	case modeRamRoleArn, modeIamRole:
 		return p.retrieveRamRoleArn(profile, profileName, configPath)
 	case modeOIDC:
 		return p.retrieveOIDC(profile, profileName, configPath)
@@ -406,28 +407,28 @@ func (p *CliProvider) retrieveRamRoleArn(profile *cliProfile, profileName, confi
 		if len(profile.AccessKey) == 0 {
 			return credentials.Value{ProviderName: CliProviderName}, bytepluserr.New(
 				"CliConfigAccessKey",
-				fmt.Sprintf("cli config profile %s in %s did not contain access-key (required for RamRoleArn mode)", profileName, configPath),
+				fmt.Sprintf("cli config profile %s in %s did not contain access-key (required for iamrole mode)", profileName, configPath),
 				nil,
 			)
 		}
 		if len(profile.SecretKey) == 0 {
 			return credentials.Value{ProviderName: CliProviderName}, bytepluserr.New(
 				"CliConfigSecretKey",
-				fmt.Sprintf("cli config profile %s in %s did not contain secret-key (required for RamRoleArn mode)", profileName, configPath),
+				fmt.Sprintf("cli config profile %s in %s did not contain secret-key (required for iamrole mode)", profileName, configPath),
 				nil,
 			)
 		}
 		if len(strings.TrimSpace(profile.RoleName)) == 0 {
 			return credentials.Value{ProviderName: CliProviderName}, bytepluserr.New(
 				"CliConfigRoleNameMissing",
-				fmt.Sprintf("cli config profile %s in %s did not contain role-name (required for RamRoleArn mode)", profileName, configPath),
+				fmt.Sprintf("cli config profile %s in %s did not contain role-name (required for iamrole mode)", profileName, configPath),
 				nil,
 			)
 		}
 		if len(strings.TrimSpace(profile.AccountId)) == 0 {
 			return credentials.Value{ProviderName: CliProviderName}, bytepluserr.New(
 				"CliConfigAccountIDMissing",
-				fmt.Sprintf("cli config profile %s in %s did not contain account-id (required for RamRoleArn mode)", profileName, configPath),
+				fmt.Sprintf("cli config profile %s in %s did not contain account-id (required for iamrole mode)", profileName, configPath),
 				nil,
 			)
 		}
