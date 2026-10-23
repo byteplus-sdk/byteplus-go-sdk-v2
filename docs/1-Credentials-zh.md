@@ -377,8 +377,8 @@ func main() {
 | 模式 | 说明 |
 | --- | --- |
 | `ak` / 空 | 从 profile 中读取静态 AK/SK |
-| `sso` | 从 CLI sso 缓存读取 STS 凭证（SDK 在内存中刷新 access token，不写回缓存文件） |
-| `console-login` | 从 CLI console-login 缓存读取 STS 凭证（SDK 通过 OAuth `refresh_token` 在内存中刷新，不写回缓存文件） |
+| `sso` | 从 CLI sso 缓存读取 STS 凭证（SDK 默认在内存中刷新 access token；`RefreshCliCredentials` 可刷新并写回缓存） |
+| `console-login` | 从 CLI console-login 缓存读取 STS 凭证（SDK 默认通过 OAuth `refresh_token` 在内存中刷新；`RefreshCliCredentials` 可刷新并写回缓存） |
 | `ramrolearn` | STS AssumeRole（委托给 `StsProvider`） |
 | `oidc` | STS AssumeRoleWithOIDC（委托给 `OIDCCredentialsProvider`） |
 | `ecsrole` | ECS IMDS（委托给 `EcsRoleProvider`） |
@@ -388,8 +388,8 @@ func main() {
 `<cli-config-dir>/login/cache/<sha1(login_session)>.json` 读取 token cache
 （默认 `~/.byteplus/login/cache/`，也可通过 `BYTEPLUS_LOGIN_CACHE_DIRECTORY`
 覆盖），从 `access_token` 中解析 STS 凭证，并在 token 过期后通过 OAuth
-`refresh_token` grant 在内存中刷新。SDK 永远不会写回 CLI cache 文件；
-`bp login` 仍然是磁盘 cache 的唯一写入方。
+`refresh_token` grant 刷新。默认只在内存中刷新、不写 CLI cache 文件；
+需要写回时见下文运行时刷新行为。
 
 ```go
 package main
@@ -418,22 +418,65 @@ func main() {
 
 #### 运行时刷新行为（sso / console-login）
 
-对于 `sso` 和 `console-login` 模式，SDK 只负责进程内刷新，不写任何本地文件。关键约束如下：
+`sso` 与 `console-login` 模式下，SDK 提供两种刷新方式：
 
-- **磁盘只读**：`config.json`、`~/.byteplus/sso/cache/*.json` 和
-  `~/.byteplus/login/cache/*.json` 只会在初始化时读取；当授权服务拒绝内存中的
-  refresh token（`invalid_grant` fallback）时，会再读取一次。SDK 不会写这些文件。
-- **内存刷新**：当缓存的 `access_token` 距离过期不足 60 秒时，SDK 使用缓存的
-  `refresh_token` 调 OAuth `/token` 端点，并更新内存状态。SSO 随后调用
-  CloudIdentity Portal `GetRoleCredentials` 获取 STS 三元组；console-login
-  则从刷新后的 signin access token 中解析 STS。
-- **invalid_grant fallback**：遇到 HTTP 400 `invalid_grant` 时，SDK 会重新读取一次
-  cache 文件。如果磁盘中的 `refresh_token` 与内存中的不同（例如 `bp login` /
-  `bp sso login` 在 SDK 运行期间轮换过），SDK 会用磁盘上的 refresh token 重试；
-  否则返回明确错误，提示用户运行 `bp login`（console-login）或 `bp sso login`（SSO）。
-- **refresh token 过期**：当内存和磁盘中的 refresh token 都不可用时，SDK 会返回清晰错误，
-  提示用户重新运行 `bp login` 或 `bp sso login`。
-- **并发**：进程内使用锁串行化刷新，多个并发调用共享同一次刷新结果。
+- **默认（`NewCliProvider` / `NewCliCredentials` / 默认凭证链）：只在内存中刷新**。
+  每次需要续期时，SDK 都会重新读取 `~/.byteplus/login/cache/*.json`
+  （console-login）或 `~/.byteplus/sso/cache/*.json`（SSO）；缓存中的
+  `access_token` 尚未进入到期窗口（60 秒）时直接使用，否则用缓存中的
+  `refresh_token` 调 OAuth `/token` 续期，结果只保存在内存中，不写任何文件。
+  SSO 续期后再调用 CloudIdentity Portal `GetRoleCredentials` 获取 STS 三元组；
+  console-login 从刷新后的 signin access token 中解析 STS。
+- **主动刷新（`clicreds.RefreshCliCredentials`）：刷新并写回缓存**。适用于 bp
+  及其他接入 CLI 凭证的命令行工具：在每次命令开始时调用，`access_token` 过期
+  时续期并写回缓存，后续进程（包括默认方式）直接复用，不必每次都刷新。返回值
+  `RefreshResult` 包含凭证以及 `Refreshed`、`Persisted`、`PersistErr`。
+
+主动刷新遵循 bp 与各 SDK 共用的共享缓存协议（实现见
+[`token_cache_store.go`](https://github.com/byteplus-sdk/byteplus-go-sdk-v2/blob/master/byteplus/credentials/clicreds/token_cache_store.go)、
+[`refresh.go`](https://github.com/byteplus-sdk/byteplus-go-sdk-v2/blob/master/byteplus/credentials/clicreds/refresh.go)）：
+
+- 刷新 OAuth token 不加锁；写回时持有 `<缓存文件>.lock`（以 O_EXCL 原子创建）。
+  锁已存在时跳过写回；锁文件超过 10 秒（按修改时间）视为残留，删除后再试一次。
+  持锁后重读缓存。
+- 缓存已被删除（`bp logout` / `bp sso logout`）则不重建；缓存已被其他进程更新
+  则放弃写回。这两种情况下 `Persisted` 为 `false`，`PersistErr` 为 `nil`。
+- 写回以磁盘上的最新内容为基底，只覆盖本次更新的字段，保留其他字段，并通过
+  临时文件 + rename 原子替换。
+- 目录不可写、磁盘已满等写回失败时，`PersistErr` 给出原因；返回的凭证仍然
+  可用，缓存文件保持原样，下一个进程会重新刷新。其他进程正在写回时静默跳过。
+- 写回是“临时文件 + rename”的整文件原子替换，多个进程并发写入时文件始终
+  完整，最后一次替换生效。
+- `bp login` / `bp logout` 优先级最高：先删除锁文件，再写入或删除缓存。写回在
+  rename 前会再次确认锁文件仍属于自己、缓存内容与持锁重读时逐字节一致；否则说明期间
+  发生了 login / logout，跳过写回（`Persisted` 为 `false`，`PersistErr` 为 `nil`，
+  凭证照常返回）。这只能缩小、不能完全消除与 login/logout 并发时的窗口：极端时序下，
+  logout 后缓存可能被写回一次，或一次新的 login 被覆盖；重新执行 `bp logout` /
+  `bp login` 即可。
+- 需要长期复用同一凭证对象（如长时间运行的进程）时，可使用
+  `clicreds.NewPersistentCliProvider`，后续到期续期同样会写回缓存
+  （`LastPersistError` 返回最近一次写回失败的原因）。
+- SDK 不写 `config.json`；SSO 的角色 STS 只保存在内存中。
+
+两种方式的共同行为：
+
+- **登出**：缓存被删除后，SDK 不会再用内存中的 `refresh_token` 续期；已经取得
+  的 STS 在到期前仍可使用。
+- **refresh_token 失效**：服务端拒绝 `refresh_token` 时，SDK 报错并提示重跑
+  `bp login`（console-login）或 `bp sso login`（SSO）。由于每次续期都会重读
+  缓存，之后 `bp login` / `bp sso login` 写入的新 token 会在下一次续期时生效。
+- **并发**：进程内加锁串行化刷新。
+
+```go
+result, err := clicreds.RefreshCliCredentials("", "") // 默认配置文件；profile 依次取 BYTEPLUS_PROFILE > BYTEPLUS_CLI_PROFILE > 配置中的 current > "default"
+if err != nil {
+	panic(err)
+}
+if result.PersistErr != nil {
+	// 凭证可用，只是未能写回缓存
+}
+fmt.Println(result.Value.AccessKeyID)
+```
 
 ### ECS 实例角色凭证提供者
 
@@ -565,6 +608,68 @@ func main() {
 	if err != nil {
 		panic(err)
 	}
+}
+```
+
+### CLI profile 或默认凭证链
+
+`defaults.NewCliOrDefaultCredentials` 按与 `bp` 完全一致的规则选择凭证，便于接入
+CLI 凭证的工具与 `bp` 行为保持一致：选中 CLI profile 时使用该 profile，否则使用默认凭证链。
+
+1. 从 `SelectionConfigPath` 读取 CLI 配置；未设置时依次使用 `ConfigPath`、`BYTEPLUS_CLI_CONFIG_FILE`、
+   `~/.byteplus/config.json`。文件不存在、无法读取、为空或不是合法 JSON 时
+   视为没有任何 profile（与 `bp` 一致：`bp` 会忽略无法加载的配置）。
+2. `Profile` 去除首尾空白后非空时，该 profile 必须存在，否则返回错误
+   `profile "<name>" not found`。
+3. 否则 profile 名取配置中的 `current`，为空时取第一个非空的
+   `BYTEPLUS_PROFILE` / `BYTEPLUS_CLI_PROFILE`。该 profile 存在则使用；
+   不存在则使用默认凭证链（不报错）。
+4. 选中 profile 时，以显式传入的 profile 名（及 `ConfigPath`）构造 `CliProvider`，
+   `BYTEPLUS_ACCESS_KEY` / `BYTEPLUS_SECRET_KEY` 等环境变量不会覆盖该 profile。
+5. 未选中 profile 时：`BYTEPLUS_DISABLE_DEFAULT_CREDENTIALS=true` 则返回错误，
+   否则使用 `defaults.NewDefaultCredentialProvider()`。
+
+`Persist: true` 使用 `clicreds.NewPersistentCliProvider`，刷新后的 console-login / SSO
+token 会按共享缓存协议写回 token 缓存（见[运行时刷新行为](#运行时刷新行为sso--console-login)）；
+默认 `false` 只在内存中刷新。返回的 `CredentialSelection` 包含 `ProfileName`、
+`Source`（`CredentialSource*` 常量之一：`explicit`、`current`、`env:BYTEPLUS_PROFILE`、
+`env:BYTEPLUS_CLI_PROFILE`、`default-chain`）、解析后的 `ConfigPath`、`DefaultChain`
+以及实际使用的 `CliProvider`（默认凭证链时为 nil）。构造时不会获取凭证，首次使用时才解析。
+`defaults.SelectCliProfile` 只执行第 1–3 步（不创建 provider，也不检查
+`BYTEPLUS_DISABLE_DEFAULT_CREDENTIALS`），可用于提前校验 `--profile` 等参数。
+设置 `SelectionConfigPath` 时，从该文件（而不是 `ConfigPath`）选择 profile，CLI provider
+仍使用 `ConfigPath`（为空时依次为 `BYTEPLUS_CLI_CONFIG_FILE`、`~/.byteplus/config.json`）；
+`bp` 用它从自身固定的配置文件选择 profile。`CredentialSelection.ConfigPath` 为选择时读取的文件。
+
+实现见 [`cli_or_default.go`](https://github.com/byteplus-sdk/byteplus-go-sdk-v2/blob/master/byteplus/defaults/cli_or_default.go)。
+
+```go
+package main
+
+import (
+	"github.com/byteplus-sdk/byteplus-go-sdk-v2/byteplus"
+	"github.com/byteplus-sdk/byteplus-go-sdk-v2/byteplus/defaults"
+	"github.com/byteplus-sdk/byteplus-go-sdk-v2/byteplus/session"
+)
+
+func main() {
+	creds, selection, err := defaults.NewCliOrDefaultCredentials(defaults.CliOrDefaultOptions{
+		Profile: "", // 可选，例如 --profile 参数的值
+	})
+	if err != nil {
+		panic(err)
+	}
+	_ = selection // selection.ProfileName / selection.Source / selection.DefaultChain
+
+	config := byteplus.NewConfig().
+		WithRegion("ap-southeast-1").
+		WithCredentials(creds)
+
+	sess, err := session.NewSession(config)
+	if err != nil {
+		panic(err)
+	}
+	_ = sess
 }
 ```
 

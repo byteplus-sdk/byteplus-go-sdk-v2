@@ -102,7 +102,10 @@ type CliProvider struct {
 	configPath string
 	cacheDir   string
 	profile    string
-	delegate   credentials.Provider
+	// persist makes console-login / SSO delegates write refreshed tokens back
+	// to the shared token cache. Only set by NewPersistentCliProvider.
+	persist  bool
+	delegate credentials.Provider
 
 	retrieved     bool
 	hasExpiration bool
@@ -208,6 +211,13 @@ func (p *CliProvider) Retrieve() (credentials.Value, error) {
 	}
 }
 
+// ResolveCliConfigPath returns the CLI config file path used by CliProvider:
+// configPath when non-empty, otherwise BYTEPLUS_CLI_CONFIG_FILE, otherwise
+// ~/.byteplus/config.json. It returns "" when the home directory is unknown.
+func ResolveCliConfigPath(configPath string) string {
+	return resolveCliConfigPath(configPath)
+}
+
 func resolveCliConfigPath(configPath string) string {
 	if configPath != "" {
 		return configPath
@@ -270,7 +280,9 @@ func (p *CliProvider) retrieveSSO(profile *cliProfile, profileName, configPath s
 		if err != nil {
 			return credentials.Value{ProviderName: CliProviderName}, err
 		}
-		p.delegate = newSsoRefreshableProvider(tokenPath, profile, profileName, configPath, region)
+		sso := newSsoRefreshableProvider(tokenPath, profile, profileName, configPath, region)
+		sso.persist = p.persist
+		p.delegate = sso
 	}
 	return p.delegate.Retrieve()
 }
@@ -505,7 +517,9 @@ func (p *CliProvider) retrieveConsoleLogin(profile *cliProfile, profileName, con
 	}
 
 	if p.delegate == nil {
-		p.delegate = newConsoleLoginRefreshableProvider(loginSession, resolveLoginCacheDir(configPath))
+		login := newConsoleLoginRefreshableProvider(loginSession, resolveLoginCacheDir(configPath))
+		login.persist = p.persist
+		p.delegate = login
 	}
 	return p.delegate.Retrieve()
 }
@@ -518,16 +532,24 @@ func resolveLoginCacheDir(configPath string) string {
 }
 
 func loadSsoTokenCache(path string) (*SsoTokenCache, error) {
+	cache, _, err := loadSsoTokenCacheWithRaw(path)
+	return cache, err
+}
+
+// loadSsoTokenCacheWithRaw reads the SSO token cache and also returns the raw
+// JSON object, used to keep unknown fields and detect concurrent updates when
+// writing back.
+func loadSsoTokenCacheWithRaw(path string) (*SsoTokenCache, map[string]json.RawMessage, error) {
 	data, err := ioutil.ReadFile(path)
 	if err != nil {
-		return nil, bytepluserr.New(
+		return nil, nil, bytepluserr.New(
 			"CliSsoTokenCacheLoad",
 			fmt.Sprintf("failed to load sso token cache file %s; please run 'bp sso login' to re-authenticate", path),
 			err,
 		)
 	}
 	if len(strings.TrimSpace(string(data))) == 0 {
-		return nil, bytepluserr.New(
+		return nil, nil, bytepluserr.New(
 			"CliSsoTokenCacheEmpty",
 			fmt.Sprintf("sso token cache file %s was empty; please run 'bp sso login' to re-authenticate", path),
 			nil,
@@ -535,14 +557,19 @@ func loadSsoTokenCache(path string) (*SsoTokenCache, error) {
 	}
 
 	cache := &SsoTokenCache{}
-	if err := json.Unmarshal(data, cache); err != nil {
-		return nil, bytepluserr.New(
+	var raw map[string]json.RawMessage
+	err = json.Unmarshal(data, &raw)
+	if err == nil {
+		err = json.Unmarshal(data, cache)
+	}
+	if err != nil || raw == nil {
+		return nil, nil, bytepluserr.New(
 			"CliSsoTokenCacheUnmarshal",
 			fmt.Sprintf("failed to unmarshal sso token cache file %s; please run 'bp sso login' to re-authenticate", path),
 			err,
 		)
 	}
-	return cache, nil
+	return cache, raw, nil
 }
 
 func isTokenExpired(expiresAt string) (bool, error) {
@@ -614,8 +641,10 @@ func isRefreshTokenExpired(cache *SsoTokenCache) (bool, error) {
 	if cache == nil {
 		return true, fmt.Errorf("token cache is nil")
 	}
+	// 0 / missing (bp writes the field with omitempty) means the client
+	// registration does not expire, matching bp CLI.
 	if cache.ClientSecretExpiresAt <= 0 {
-		return true, fmt.Errorf("refresh token expiration is missing")
+		return false, nil
 	}
 	exp := UnixTimestampToTime(cache.ClientSecretExpiresAt)
 	if exp.IsZero() {

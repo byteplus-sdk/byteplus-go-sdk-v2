@@ -414,8 +414,8 @@ Supported modes in profile (case-insensitive):
 | Mode | Description |
 | --- | --- |
 | `ak` / empty | Static AK/SK from profile |
-| `sso` | Reads STS credentials from the CLI sso cache (SDK refreshes access token in-memory, never writes the cache file) |
-| `console-login` | Reads STS credentials from the CLI console-login cache (SDK refreshes via OAuth `refresh_token` in-memory, never writes the cache file) |
+| `sso` | Reads STS credentials from the CLI sso cache (SDK refreshes the access token in memory by default; `RefreshCliCredentials` refreshes and writes back to the cache) |
+| `console-login` | Reads STS credentials from the CLI console-login cache (SDK refreshes via OAuth `refresh_token` in memory by default; `RefreshCliCredentials` refreshes and writes back to the cache) |
 | `ramrolearn` | STS AssumeRole (delegates to `StsProvider`) |
 | `oidc` | STS AssumeRoleWithOIDC (delegates to `OIDCCredentialsProvider`) |
 | `ecsrole` | ECS IMDS (delegates to `EcsRoleProvider`) |
@@ -425,8 +425,9 @@ For `console-login`, run `bp login` first. The CLI profile must contain
 from `<cli-config-dir>/login/cache/<sha1(login_session)>.json` (default
 `~/.byteplus/login/cache/`, or `BYTEPLUS_LOGIN_CACHE_DIRECTORY` when set),
 parses the embedded STS credentials from `access_token`, and refreshes expired
-tokens in memory through the OAuth `refresh_token` grant. The SDK never writes
-the CLI cache file; `bp login` remains the only disk writer.
+tokens through the OAuth `refresh_token` grant. By default the refreshed token
+stays in memory and the CLI cache file is not written; see the runtime refresh
+behavior below for writing it back.
 
 ```go
 package main
@@ -455,28 +456,83 @@ func main() {
 
 #### Runtime Refresh Behavior (sso / console-login)
 
-For `sso` and `console-login` modes the SDK owns refresh in memory and never
-writes any local file. Key invariants:
+For `sso` and `console-login` modes the SDK offers two ways to refresh:
 
-- **Read-only on disk**: `config.json`, `~/.byteplus/sso/cache/*.json` and
-  `~/.byteplus/login/cache/*.json` are read on bootstrap and once more if the
-  OAuth service rejects the in-memory refresh token (`invalid_grant` fallback).
-  They are never written by the SDK.
-- **In-memory refresh**: when the cached `access_token` is past its expiry
-  buffer (60 seconds), the SDK exchanges the cached `refresh_token` at the
-  OAuth `/token` endpoint and updates its in-memory state. SSO then calls
-  CloudIdentity Portal `GetRoleCredentials`; console-login parses STS from the
-  refreshed signin access token.
-- **Invalid-grant fallback**: on HTTP 400 `invalid_grant`, the SDK re-reads
-  the cache file once. If the disk `refresh_token` differs from the in-memory
-  one (i.e. `bp login` / `bp sso login` rotated it under the SDK), the SDK
-  retries with the disk refresh token; otherwise it reports an actionable error
-  pointing at `bp login` (console-login) or `bp sso login` (SSO).
-- **Refresh-token expiry**: when the SDK exhausts both the in-memory and disk
-  refresh tokens, it raises a clear error instructing the user to run
-  `bp login` (console-login) or `bp sso login` (SSO).
-- **Concurrency**: a per-process lock serializes refreshes so concurrent
-  callers share a single in-flight refresh.
+- **Default (`NewCliProvider` / `NewCliCredentials` / default credential
+  chain): in-memory refresh only.** Whenever a refresh is needed the SDK
+  re-reads `~/.byteplus/login/cache/*.json` (console-login) or
+  `~/.byteplus/sso/cache/*.json` (SSO). If the cached `access_token` is not
+  within its expiry buffer (60 seconds) it is used as is; otherwise the SDK
+  exchanges the cached `refresh_token` at the OAuth `/token` endpoint and keeps
+  the result in memory without writing any file. SSO then calls CloudIdentity
+  Portal `GetRoleCredentials` for the STS triple; console-login parses STS from
+  the refreshed signin access token.
+- **Explicit refresh (`clicreds.RefreshCliCredentials`): refresh and write
+  back.** Intended for `bp` and other command-line tools that reuse CLI
+  credentials: call it at the start of each command. When the `access_token`
+  has expired it is renewed and written back to the cache, so later processes
+  (including the default mode) reuse it instead of refreshing again. The
+  returned `RefreshResult` carries the credentials plus `Refreshed`,
+  `Persisted` and `PersistErr`.
+
+The explicit refresh follows the shared cache protocol used by `bp` and the
+SDKs (see
+[`token_cache_store.go`](https://github.com/byteplus-sdk/byteplus-go-sdk-v2/blob/master/byteplus/credentials/clicreds/token_cache_store.go) and
+[`refresh.go`](https://github.com/byteplus-sdk/byteplus-go-sdk-v2/blob/master/byteplus/credentials/clicreds/refresh.go)):
+
+- OAuth refreshes are not locked. The write-back holds `<cache file>.lock`
+  (created atomically with O_EXCL). If the lock exists the write-back is
+  skipped; a lock file older than 10 seconds (by modification time) is treated
+  as stale, removed, and acquisition is retried once. The cache is re-read
+  under the lock.
+- A deleted cache (`bp logout` / `bp sso logout`) is not recreated, and a cache
+  already updated by another process is left untouched. In both cases
+  `Persisted` is `false` and `PersistErr` is `nil`.
+- The write is based on the latest content on disk, updates only the
+  refreshed fields, preserves all other fields, and replaces the file
+  atomically via a temp file and rename.
+- If the write-back fails (read-only directory, disk full, ...), `PersistErr`
+  reports the cause; the returned credentials are still valid, the cache file
+  is left unchanged, and the next process refreshes again. A write-back that
+  finds another process holding the lock is skipped silently.
+- Each write-back replaces the whole file atomically (temp file + rename), so
+  concurrent writers never corrupt it; the last replacement wins.
+- `bp login` / `bp logout` take priority: they remove the lock file and then
+  write or delete the cache. Right before its rename, a write-back checks that
+  the lock is still its own and that the cache is still byte-identical to the
+  copy re-read under the lock; otherwise a login / logout happened meanwhile and
+  the write-back is skipped (`Persisted` is `false`, `PersistErr` is `nil`;
+  credentials are still returned). This narrows, but cannot fully close, the
+  window against a concurrent login / logout: in rare timing, a cache may
+  reappear once after logout, or one new login may be overwritten; simply run
+  `bp logout` / `bp login` again.
+- For long-lived credential objects, use `clicreds.NewPersistentCliProvider`;
+  later renewals are written back as well (`LastPersistError` reports the
+  latest write-back failure).
+- The SDK never writes `config.json`; SSO role STS credentials stay in memory.
+
+Behavior common to both modes:
+
+- **Logout**: once the cache is deleted, the SDK no longer renews with the
+  in-memory `refresh_token`; STS credentials already obtained remain usable
+  until they expire.
+- **Refresh-token rejection**: when the authorization service rejects the
+  `refresh_token`, the SDK raises an error instructing the user to run
+  `bp login` (console-login) or `bp sso login` (SSO). Because the cache is
+  re-read on every renewal, a token rotated by a later `bp login` /
+  `bp sso login` is picked up by the next renewal.
+- **Concurrency**: refreshes are serialized within a process.
+
+```go
+result, err := clicreds.RefreshCliCredentials("", "") // default config file; profile: BYTEPLUS_PROFILE > BYTEPLUS_CLI_PROFILE > config "current" > "default"
+if err != nil {
+	panic(err)
+}
+if result.PersistErr != nil {
+	// credentials are usable; they just could not be written back
+}
+fmt.Println(result.Value.AccessKeyID)
+```
 
 ### ECS Role Credential Provider
 
@@ -608,6 +664,75 @@ func main() {
 	if err != nil {
 		panic(err)
 	}
+}
+```
+
+### CLI Profile or Default Chain
+
+`defaults.NewCliOrDefaultCredentials` selects credentials exactly as `bp` does,
+so tools that integrate CLI credentials behave the same as `bp`: a selected CLI
+profile wins, otherwise the default credential chain is used.
+
+1. The CLI config is loaded from `SelectionConfigPath`, else `ConfigPath`, else `BYTEPLUS_CLI_CONFIG_FILE`,
+   else `~/.byteplus/config.json`. A missing, unreadable, empty or malformed
+   file is treated as having no profiles (as in `bp`, which ignores a config it
+   cannot load).
+2. A non-empty `Profile` (trimmed) must exist in the config; otherwise the error
+   `profile "<name>" not found` is returned.
+3. Otherwise the profile name is `current` from the config, else the first
+   non-empty `BYTEPLUS_PROFILE` / `BYTEPLUS_CLI_PROFILE`. If that profile exists
+   it is used; if it does not, the default chain is used (not an error).
+4. A selected profile is resolved by a `CliProvider` constructed with that
+   profile name explicitly (and `ConfigPath`), so environment variables such as
+   `BYTEPLUS_ACCESS_KEY` / `BYTEPLUS_SECRET_KEY` never override it.
+5. With no profile: if `BYTEPLUS_DISABLE_DEFAULT_CREDENTIALS=true` an error is
+   returned, otherwise `defaults.NewDefaultCredentialProvider()` is used.
+
+`Persist: true` uses `clicreds.NewPersistentCliProvider`, which writes
+refreshed console-login / SSO tokens back to the shared token cache (see
+[Runtime Refresh Behavior](#runtime-refresh-behavior-sso--console-login)); the
+default `false` refreshes in memory only. The returned `CredentialSelection`
+reports `ProfileName`, `Source` (one of the `CredentialSource*` constants:
+`explicit`, `current`, `env:BYTEPLUS_PROFILE`, `env:BYTEPLUS_CLI_PROFILE`,
+`default-chain`), the resolved `ConfigPath`, `DefaultChain` and the
+`CliProvider` used (nil for the default chain). Credentials are not retrieved
+until they are used. `defaults.SelectCliProfile` applies steps 1-3 only (no
+provider is created and `BYTEPLUS_DISABLE_DEFAULT_CREDENTIALS` is not checked),
+e.g. to validate a `--profile` value early. `SelectionConfigPath`, when set,
+is the file read to select the profile instead of `ConfigPath`, while the CLI
+provider still uses `ConfigPath` (empty means `BYTEPLUS_CLI_CONFIG_FILE`, else
+`~/.byteplus/config.json`); `bp` uses it to select from its own fixed config
+file. `CredentialSelection.ConfigPath` is the file read for selection.
+
+Implementation: [`cli_or_default.go`](https://github.com/byteplus-sdk/byteplus-go-sdk-v2/blob/master/byteplus/defaults/cli_or_default.go)
+
+```go
+package main
+
+import (
+	"github.com/byteplus-sdk/byteplus-go-sdk-v2/byteplus"
+	"github.com/byteplus-sdk/byteplus-go-sdk-v2/byteplus/defaults"
+	"github.com/byteplus-sdk/byteplus-go-sdk-v2/byteplus/session"
+)
+
+func main() {
+	creds, selection, err := defaults.NewCliOrDefaultCredentials(defaults.CliOrDefaultOptions{
+		Profile: "", // optional; e.g. the value of a --profile flag
+	})
+	if err != nil {
+		panic(err)
+	}
+	_ = selection // selection.ProfileName / selection.Source / selection.DefaultChain
+
+	config := byteplus.NewConfig().
+		WithRegion("ap-southeast-1").
+		WithCredentials(creds)
+
+	sess, err := session.NewSession(config)
+	if err != nil {
+		panic(err)
+	}
+	_ = sess
 }
 ```
 

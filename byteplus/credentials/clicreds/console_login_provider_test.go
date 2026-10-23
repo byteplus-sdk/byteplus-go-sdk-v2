@@ -257,7 +257,7 @@ func TestConsoleLoginRefreshesExpiredCLICache(t *testing.T) {
 	}
 }
 
-func TestConsoleLoginInvalidGrantReloadsDiskCache(t *testing.T) {
+func TestConsoleLoginInvalidGrantReloadsDiskCacheOnNextRetrieve(t *testing.T) {
 	dir := t.TempDir()
 	configPath := writeConsoleLoginConfig(t, dir, "default", map[string]interface{}{
 		"mode":          modeConsoleLogin,
@@ -339,7 +339,12 @@ func TestConsoleLoginInvalidGrantReloadsDiskCache(t *testing.T) {
 		TokenType:    "urn:ietf:params:oauth:token-type:access_token_sts",
 	})
 
+	// The rejected refresh surfaces the re-login hint; the cache is reloaded
+	// from disk on the next renewal, which then uses the new refresh_token.
 	provider := NewCliProvider(configPath, "default")
+	if _, err := provider.Retrieve(); err == nil || !strings.Contains(err.Error(), "bp login") {
+		t.Fatalf("first retrieve error = %v, want re-login hint", err)
+	}
 	value, err := provider.Retrieve()
 	if err != nil {
 		t.Fatalf("retrieve: %v", err)
