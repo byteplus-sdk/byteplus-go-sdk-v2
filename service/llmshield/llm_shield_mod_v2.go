@@ -155,12 +155,40 @@ func (p *ModerateV2Response) String() string {
 	if p == nil {
 		return "<nil>"
 	}
-	b, err := json.MarshalIndent(p, "", "  ")
+	b, err := json.Marshal(sanitizeLogBody(p))
 	if err != nil {
 		return fmt.Sprintf("Error: %v", err)
 	}
 	return string(b)
+}
 
+func sanitizeLogBody(v interface{}) interface{} {
+	raw, err := json.Marshal(v)
+	if err != nil {
+		return v
+	}
+
+	var sanitized interface{}
+	if err := json.Unmarshal(raw, &sanitized); err != nil {
+		return v
+	}
+
+	removeMultiPartFields(sanitized)
+	return sanitized
+}
+
+func removeMultiPartFields(v interface{}) {
+	switch current := v.(type) {
+	case map[string]interface{}:
+		delete(current, "MultiPart")
+		for _, child := range current {
+			removeMultiPartFields(child)
+		}
+	case []interface{}:
+		for _, child := range current {
+			removeMultiPartFields(child)
+		}
+	}
 }
 
 type UserAction int64
@@ -298,15 +326,21 @@ type streamReader struct {
 }
 
 type StreamSession struct {
-	ChanSize    int
-	StreamId    int64
-	ReqDataChan *streamReader
-	RspDataChan chan *ModerateV2Response
-	IsSync      bool
-	Started     bool
-	Role        string //方向：user或assistant
-	once        sync.Once
-	Connected   chan bool // 信号：连接已建立
+	ChanSize               int
+	StreamId               int64
+	ReqDataChan            *streamReader
+	RspDataChan            chan *ModerateV2Response
+	IsSync                 bool
+	Debug                  bool
+	Started                bool
+	Role                   string //方向：user或assistant
+	once                   sync.Once
+	Connected              chan bool // 信号：连接已建立
+	LastContentInfo        string
+	LastReplacementContent string
+	CacheWindowBytes       int
+	PendingContentTail     string
+	PendingReplacementTail string
 }
 
 type ModerateV2StreamSession struct {
@@ -314,13 +348,64 @@ type ModerateV2StreamSession struct {
 	Request *ModerateV2Request
 	// 未发送的长度
 	StreamSendLen int64
+	// 是否启用高级模式；默认 false 保持原老流式审核行为。
+	// 开启后统一启用固定送审窗口、增量返回、未送审返回 nil，以及可选的尾部缓存。
+	EnableAdvancedMode bool
+	// 触发一次实际送审所需的新增长度，默认 10 字节
+	SendWindowBytes int64
+	// 返回端保留的滑动缓存，默认 0
+	CacheWindowBytes int
+	// Debug 为 true 时，SDK 内部打印当前增量、当前响应、实际送审内容和返回给调用方的增量内容。
+	Debug bool
 	// 存储默认响应体
 	DefaultBody       *ModerateV2Response
 	currentSendWindow int64
+	// 记录上次累计响应，用于对外裁剪成增量返回。
+	LastContentInfo        string
+	LastReplacementContent string
+	// 记录上次未对外返回的尾部缓存，等待下一次结果到来后再释放。
+	PendingContentTail     string
+	PendingReplacementTail string
+}
+
+func (s *ModerateV2StreamSession) isAdvancedModeEnabled() bool {
+	return s != nil && s.EnableAdvancedMode
+}
+
+func (s *ModerateV2StreamSession) useFixedSendWindow() bool {
+	return s.isAdvancedModeEnabled()
+}
+
+func (s *ModerateV2StreamSession) useIncrementalReturn() bool {
+	return s.isAdvancedModeEnabled()
+}
+
+func (s *ModerateV2StreamSession) useResponseCache() bool {
+	return s.isAdvancedModeEnabled() && s.CacheWindowBytes > 0
+}
+
+func (s *ModerateV2StreamSession) useNilOnNotSend() bool {
+	return s.isAdvancedModeEnabled()
 }
 
 // ModerateV2StreamSession
 func (s *ModerateV2StreamSession) isNeedSend() bool {
+	if s == nil || s.Request == nil {
+		return false
+	}
+	if s.useFixedSendWindow() {
+		sendWindow := s.SendWindowBytes
+		if sendWindow <= 0 {
+			sendWindow = LLM_STREAM_SEND_BASE_WINDOW_V2
+		}
+		if s.StreamSendLen >= sendWindow || s.Request.MsgID == "" || s.Request.UseStream == 2 {
+			return true
+		}
+		return false
+	}
+	if s.currentSendWindow <= 0 {
+		s.currentSendWindow = LLM_STREAM_SEND_BASE_WINDOW_V2
+	}
 	if s.StreamSendLen >= s.currentSendWindow || s.Request.MsgID == "" || s.Request.UseStream == 2 {
 		return true
 	}
