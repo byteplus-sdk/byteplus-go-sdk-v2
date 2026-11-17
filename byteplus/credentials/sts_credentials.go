@@ -17,6 +17,7 @@ import (
 const (
 	defaultSTSRegion = "ap-southeast-1"
 	defaultSTSHost   = "sts.ap-southeast-1.byteplusapi.com"
+	defaultSTSSchema = "https"
 )
 
 type StsAssumeRoleProvider struct {
@@ -138,6 +139,7 @@ func stsAssumeRoleInternal(p *StsAssumeRoleProvider) (*Credentials, *StsAssumeRo
 	ins := sts.NewInstance()
 	ins.Client.ServiceInfo.Credentials.Region = defaultSTSRegion
 	ins.SetHost(defaultSTSHost)
+	ins.SetSchema(defaultSTSSchema)
 	if p.Region != "" {
 		ins.Client.ServiceInfo.Credentials.Region = p.Region
 	}

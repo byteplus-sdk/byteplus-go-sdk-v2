@@ -6,7 +6,6 @@ package byteplusquery
 import (
 	"encoding/json"
 	"fmt"
-	"io/ioutil"
 	"reflect"
 
 	"github.com/byteplus-sdk/byteplus-go-sdk-v2/byteplus/bytepluserr"
@@ -41,9 +40,8 @@ func processUnmarshalError(info unmarshalErrorInfo) {
 	if info.Response == nil {
 		info.Response = &response.ByteplusResponse{}
 		if info.Body == nil {
-			body, err := ioutil.ReadAll(r.HTTPResponse.Body)
+			body, err := r.ReadResponseBody()
 			info.Body = body
-			r.SetResponseBody(body, err)
 			if err != nil {
 				r.Error = newResponseError(info, request.ErrCodeRead, "failed to read error response", err)
 				return

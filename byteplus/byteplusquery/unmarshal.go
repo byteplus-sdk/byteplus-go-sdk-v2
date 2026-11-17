@@ -7,7 +7,6 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
-	"io/ioutil"
 	"reflect"
 
 	"github.com/byteplus-sdk/byteplus-go-sdk-v2/byteplus/byteplusutil"
@@ -26,8 +25,7 @@ var UnmarshalMetaHandler = request.NamedHandler{Name: "byteplussdk.byteplusquery
 func Unmarshal(r *request.Request) {
 	defer r.HTTPResponse.Body.Close()
 	if r.DataFilled() {
-		body, err := ioutil.ReadAll(r.HTTPResponse.Body)
-		r.SetResponseBody(body, err)
+		body, err := r.ReadResponseBody()
 		if err != nil {
 			fmt.Printf("read byteplusbody err, %v\n", err)
 			r.Error = newResponseError(unmarshalErrorInfo{
