@@ -326,21 +326,15 @@ type streamReader struct {
 }
 
 type StreamSession struct {
-	ChanSize               int
-	StreamId               int64
-	ReqDataChan            *streamReader
-	RspDataChan            chan *ModerateV2Response
-	IsSync                 bool
-	Debug                  bool
-	Started                bool
-	Role                   string //方向：user或assistant
-	once                   sync.Once
-	Connected              chan bool // 信号：连接已建立
-	LastContentInfo        string
-	LastReplacementContent string
-	CacheWindowBytes       int
-	PendingContentTail     string
-	PendingReplacementTail string
+	ChanSize    int
+	StreamId    int64
+	ReqDataChan *streamReader
+	RspDataChan chan *ModerateV2Response
+	IsSync      bool
+	Started     bool
+	Role        string //方向：user或assistant
+	once        sync.Once
+	Connected   chan bool // 信号：连接已建立
 }
 
 type ModerateV2StreamSession struct {
