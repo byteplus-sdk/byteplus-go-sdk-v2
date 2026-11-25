@@ -8,7 +8,6 @@ import (
 	"log"
 	"net/http"
 	purl "net/url"
-	"strings"
 	"time"
 	"unicode/utf8"
 )
@@ -276,14 +275,19 @@ func (c *Client) ModerateStreamOld(request *ModerateV2Request, session *Moderate
 	}
 	debugLogModerateStreamResult(session.Debug, "current_response", response)
 	if session.useIncrementalReturn() {
-		response, err = trimModerateStreamReplacement(
+		cacheWindowBytes := 0
+		if session.useResponseCache() {
+			cacheWindowBytes = session.CacheWindowBytes
+		}
+		response = trimModerateStreamResponseIncrement(
 			response,
-			session,
+			&session.LastContentInfo,
+			&session.LastReplacementContent,
+			&session.PendingContentTail,
+			&session.PendingReplacementTail,
+			cacheWindowBytes,
 			request.UseStream == 2,
 		)
-		if err != nil {
-			return nil, err
-		}
 	}
 	debugLogModerateStreamResult(session.Debug, "returned_incremental", response)
 	session.DefaultBody = response
@@ -584,48 +588,6 @@ func (c *Client) ModerateStream(request *ModerateV2Request, ssn interface{}) (*M
 	)
 	debugLogModerateStreamResult(session.Debug, "returned_incremental", trimmedResponse)
 	return trimmedResponse, nil
-}
-
-func confirmModerateStreamReplacement(content string, session *ModerateV2StreamSession, flushTail bool) (string, error) {
-	deliveredContent := session.DeliveredReplacementContent
-	var confirmedContent string
-	if flushTail {
-		confirmedContent = content
-	} else if session.LastReplacementContent == "" {
-		session.LastReplacementContent = content
-		return "", nil
-	} else {
-		confirmedContent = content[:commonPrefixLen(session.LastReplacementContent, content)]
-	}
-	if !strings.HasPrefix(confirmedContent, deliveredContent) {
-		return "", fmt.Errorf("replacement content changed after confirmed prefix")
-	}
-
-	incrementalContent := confirmedContent[len(deliveredContent):]
-	session.DeliveredReplacementContent = confirmedContent
-	session.LastReplacementContent = content
-	return incrementalContent, nil
-}
-
-func trimModerateStreamReplacement(response *ModerateV2Response, session *ModerateV2StreamSession, flushTail bool) (*ModerateV2Response, error) {
-	if response == nil {
-		return nil, nil
-	}
-
-	trimmed := cloneModerateV2Response(response)
-	if trimmed == nil {
-		return nil, fmt.Errorf("failed to clone moderate stream response")
-	}
-	replacement := getModerateReplacementMessage(trimmed)
-	fullReplacement := getModerateReplacementMessage(response)
-	if replacement != nil && fullReplacement != nil {
-		content, err := confirmModerateStreamReplacement(fullReplacement.Content, session, flushTail)
-		if err != nil {
-			return nil, err
-		}
-		replacement.Content = content
-	}
-	return trimmed, nil
 }
 
 func trimModerateStreamResponseIncrement(
