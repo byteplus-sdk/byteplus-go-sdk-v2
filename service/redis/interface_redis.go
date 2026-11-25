@@ -342,6 +342,14 @@ type REDISAPI interface {
 	DescribeDBInstanceParamsWithContext(byteplus.Context, *DescribeDBInstanceParamsInput, ...request.Option) (*DescribeDBInstanceParamsOutput, error)
 	DescribeDBInstanceParamsRequest(*DescribeDBInstanceParamsInput) (*request.Request, *DescribeDBInstanceParamsOutput)
 
+	DescribeDBInstanceSSLCommon(*map[string]interface{}) (*map[string]interface{}, error)
+	DescribeDBInstanceSSLCommonWithContext(byteplus.Context, *map[string]interface{}, ...request.Option) (*map[string]interface{}, error)
+	DescribeDBInstanceSSLCommonRequest(*map[string]interface{}) (*request.Request, *map[string]interface{})
+
+	DescribeDBInstanceSSL(*DescribeDBInstanceSSLInput) (*DescribeDBInstanceSSLOutput, error)
+	DescribeDBInstanceSSLWithContext(byteplus.Context, *DescribeDBInstanceSSLInput, ...request.Option) (*DescribeDBInstanceSSLOutput, error)
+	DescribeDBInstanceSSLRequest(*DescribeDBInstanceSSLInput) (*request.Request, *DescribeDBInstanceSSLOutput)
+
 	DescribeDBInstanceShardsCommon(*map[string]interface{}) (*map[string]interface{}, error)
 	DescribeDBInstanceShardsCommonWithContext(byteplus.Context, *map[string]interface{}, ...request.Option) (*map[string]interface{}, error)
 	DescribeDBInstanceShardsCommonRequest(*map[string]interface{}) (*request.Request, *map[string]interface{})
@@ -518,6 +526,14 @@ type REDISAPI interface {
 	DescribeZonesWithContext(byteplus.Context, *DescribeZonesInput, ...request.Option) (*DescribeZonesOutput, error)
 	DescribeZonesRequest(*DescribeZonesInput) (*request.Request, *DescribeZonesOutput)
 
+	DisableDBInstanceSSLCommon(*map[string]interface{}) (*map[string]interface{}, error)
+	DisableDBInstanceSSLCommonWithContext(byteplus.Context, *map[string]interface{}, ...request.Option) (*map[string]interface{}, error)
+	DisableDBInstanceSSLCommonRequest(*map[string]interface{}) (*request.Request, *map[string]interface{})
+
+	DisableDBInstanceSSL(*DisableDBInstanceSSLInput) (*DisableDBInstanceSSLOutput, error)
+	DisableDBInstanceSSLWithContext(byteplus.Context, *DisableDBInstanceSSLInput, ...request.Option) (*DisableDBInstanceSSLOutput, error)
+	DisableDBInstanceSSLRequest(*DisableDBInstanceSSLInput) (*request.Request, *DisableDBInstanceSSLOutput)
+
 	DisassociateAllowListCommon(*map[string]interface{}) (*map[string]interface{}, error)
 	DisassociateAllowListCommonWithContext(byteplus.Context, *map[string]interface{}, ...request.Option) (*map[string]interface{}, error)
 	DisassociateAllowListCommonRequest(*map[string]interface{}) (*request.Request, *map[string]interface{})
@@ -526,6 +542,14 @@ type REDISAPI interface {
 	DisassociateAllowListWithContext(byteplus.Context, *DisassociateAllowListInput, ...request.Option) (*DisassociateAllowListOutput, error)
 	DisassociateAllowListRequest(*DisassociateAllowListInput) (*request.Request, *DisassociateAllowListOutput)
 
+	DownloadDBInstanceSSLCertificateCommon(*map[string]interface{}) (*map[string]interface{}, error)
+	DownloadDBInstanceSSLCertificateCommonWithContext(byteplus.Context, *map[string]interface{}, ...request.Option) (*map[string]interface{}, error)
+	DownloadDBInstanceSSLCertificateCommonRequest(*map[string]interface{}) (*request.Request, *map[string]interface{})
+
+	DownloadDBInstanceSSLCertificate(*DownloadDBInstanceSSLCertificateInput) (*DownloadDBInstanceSSLCertificateOutput, error)
+	DownloadDBInstanceSSLCertificateWithContext(byteplus.Context, *DownloadDBInstanceSSLCertificateInput, ...request.Option) (*DownloadDBInstanceSSLCertificateOutput, error)
+	DownloadDBInstanceSSLCertificateRequest(*DownloadDBInstanceSSLCertificateInput) (*request.Request, *DownloadDBInstanceSSLCertificateOutput)
+
 	EnableDBInstanceHACommon(*map[string]interface{}) (*map[string]interface{}, error)
 	EnableDBInstanceHACommonWithContext(byteplus.Context, *map[string]interface{}, ...request.Option) (*map[string]interface{}, error)
 	EnableDBInstanceHACommonRequest(*map[string]interface{}) (*request.Request, *map[string]interface{})
@@ -533,6 +557,14 @@ type REDISAPI interface {
 	EnableDBInstanceHA(*EnableDBInstanceHAInput) (*EnableDBInstanceHAOutput, error)
 	EnableDBInstanceHAWithContext(byteplus.Context, *EnableDBInstanceHAInput, ...request.Option) (*EnableDBInstanceHAOutput, error)
 	EnableDBInstanceHARequest(*EnableDBInstanceHAInput) (*request.Request, *EnableDBInstanceHAOutput)
+
+	EnableDBInstanceSSLCommon(*map[string]interface{}) (*map[string]interface{}, error)
+	EnableDBInstanceSSLCommonWithContext(byteplus.Context, *map[string]interface{}, ...request.Option) (*map[string]interface{}, error)
+	EnableDBInstanceSSLCommonRequest(*map[string]interface{}) (*request.Request, *map[string]interface{})
+
+	EnableDBInstanceSSL(*EnableDBInstanceSSLInput) (*EnableDBInstanceSSLOutput, error)
+	EnableDBInstanceSSLWithContext(byteplus.Context, *EnableDBInstanceSSLInput, ...request.Option) (*EnableDBInstanceSSLOutput, error)
+	EnableDBInstanceSSLRequest(*EnableDBInstanceSSLInput) (*request.Request, *EnableDBInstanceSSLOutput)
 
 	EnableShardedClusterCommon(*map[string]interface{}) (*map[string]interface{}, error)
 	EnableShardedClusterCommonWithContext(byteplus.Context, *map[string]interface{}, ...request.Option) (*map[string]interface{}, error)
@@ -718,6 +750,14 @@ type REDISAPI interface {
 	ModifyDBInstanceSubnetWithContext(byteplus.Context, *ModifyDBInstanceSubnetInput, ...request.Option) (*ModifyDBInstanceSubnetOutput, error)
 	ModifyDBInstanceSubnetRequest(*ModifyDBInstanceSubnetInput) (*request.Request, *ModifyDBInstanceSubnetOutput)
 
+	ModifyDBInstanceTLSMinVersionCommon(*map[string]interface{}) (*map[string]interface{}, error)
+	ModifyDBInstanceTLSMinVersionCommonWithContext(byteplus.Context, *map[string]interface{}, ...request.Option) (*map[string]interface{}, error)
+	ModifyDBInstanceTLSMinVersionCommonRequest(*map[string]interface{}) (*request.Request, *map[string]interface{})
+
+	ModifyDBInstanceTLSMinVersion(*ModifyDBInstanceTLSMinVersionInput) (*ModifyDBInstanceTLSMinVersionOutput, error)
+	ModifyDBInstanceTLSMinVersionWithContext(byteplus.Context, *ModifyDBInstanceTLSMinVersionInput, ...request.Option) (*ModifyDBInstanceTLSMinVersionOutput, error)
+	ModifyDBInstanceTLSMinVersionRequest(*ModifyDBInstanceTLSMinVersionInput) (*request.Request, *ModifyDBInstanceTLSMinVersionOutput)
+
 	ModifyDBInstanceVisitAddressCommon(*map[string]interface{}) (*map[string]interface{}, error)
 	ModifyDBInstanceVisitAddressCommonWithContext(byteplus.Context, *map[string]interface{}, ...request.Option) (*map[string]interface{}, error)
 	ModifyDBInstanceVisitAddressCommonRequest(*map[string]interface{}) (*request.Request, *map[string]interface{})
@@ -781,6 +821,14 @@ type REDISAPI interface {
 	RemoveTagsFromResource(*RemoveTagsFromResourceInput) (*RemoveTagsFromResourceOutput, error)
 	RemoveTagsFromResourceWithContext(byteplus.Context, *RemoveTagsFromResourceInput, ...request.Option) (*RemoveTagsFromResourceOutput, error)
 	RemoveTagsFromResourceRequest(*RemoveTagsFromResourceInput) (*request.Request, *RemoveTagsFromResourceOutput)
+
+	RenewDBInstanceSSLCertificateCommon(*map[string]interface{}) (*map[string]interface{}, error)
+	RenewDBInstanceSSLCertificateCommonWithContext(byteplus.Context, *map[string]interface{}, ...request.Option) (*map[string]interface{}, error)
+	RenewDBInstanceSSLCertificateCommonRequest(*map[string]interface{}) (*request.Request, *map[string]interface{})
+
+	RenewDBInstanceSSLCertificate(*RenewDBInstanceSSLCertificateInput) (*RenewDBInstanceSSLCertificateOutput, error)
+	RenewDBInstanceSSLCertificateWithContext(byteplus.Context, *RenewDBInstanceSSLCertificateInput, ...request.Option) (*RenewDBInstanceSSLCertificateOutput, error)
+	RenewDBInstanceSSLCertificateRequest(*RenewDBInstanceSSLCertificateInput) (*request.Request, *RenewDBInstanceSSLCertificateOutput)
 
 	RestartDBInstanceCommon(*map[string]interface{}) (*map[string]interface{}, error)
 	RestartDBInstanceCommonWithContext(byteplus.Context, *map[string]interface{}, ...request.Option) (*map[string]interface{}, error)
