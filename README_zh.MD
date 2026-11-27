@@ -1,6 +1,12 @@
 中文 | [English](README.MD)
 
 ### Byteplus SDK for Go
+
+> BytePlus 统一 Go SDK v2（`github.com/byteplus-sdk/byteplus-go-sdk-v2`），基于 OpenAPI 生成。**Go 新项目请优先使用本仓库**；旧体系 `byteplus-sdk/byteplus-sdk-golang` 继续维护，供存量集成沿用。
+>
+> - 安装：`go get github.com/byteplus-sdk/byteplus-go-sdk-v2`
+> - 官方文档：[SDK 接入文档（中文）](./docs/0-Overview-zh.md) | [English](./docs/0-Overview.md)
+
 ####  概述
 1. Byteplus Go语言SDK
 2. Go版本最低1.14+，如使用ModelArk服务(service/arkruntime)，需要使用go1.18+
