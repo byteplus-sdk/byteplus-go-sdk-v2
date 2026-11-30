@@ -73,6 +73,7 @@ setx BYTEPLUS_SESSION_TOKEN your-session-token /M
 | `BYTEPLUS_PROFILE` | 使用的 profile 名 |
 | `BYTEPLUS_CLI_PROFILE` | Go CLI provider 的 fallback profile 名，优先级低于 `BYTEPLUS_PROFILE` |
 | `BYTEPLUS_LOGIN_CACHE_DIRECTORY` | 可选的 console-login 缓存目录，默认 `<cli-config-dir>/login/cache` |
+| `BYTEPLUS_DISABLE_DEFAULT_CREDENTIALS` | 仅 `defaults.NewCliOrDefaultCredentials` 读取：值严格为 `true` 且未选中 CLI profile 时返回错误，不使用默认凭证链（与 `bp` 一致） |
 
 #### 默认凭证链顺序
 

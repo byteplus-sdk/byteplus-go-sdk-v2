@@ -73,6 +73,7 @@ Verify: open a new command prompt and run `echo %BYTEPLUS_ACCESS_KEY%`.
 | `BYTEPLUS_PROFILE` | Profile name to use |
 | `BYTEPLUS_CLI_PROFILE` | Go CLI provider fallback profile name; lower priority than `BYTEPLUS_PROFILE` |
 | `BYTEPLUS_LOGIN_CACHE_DIRECTORY` | Optional console-login cache directory; defaults to `<cli-config-dir>/login/cache` |
+| `BYTEPLUS_DISABLE_DEFAULT_CREDENTIALS` | Read only by `defaults.NewCliOrDefaultCredentials`: when set to exactly `true` and no CLI profile is selected, it returns an error instead of using the default credential chain (same as `bp`) |
 
 #### Default Credential Chain
 

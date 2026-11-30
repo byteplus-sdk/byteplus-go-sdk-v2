@@ -2,6 +2,7 @@ package clicreds
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"strings"
 	"sync"
@@ -12,17 +13,26 @@ import (
 	"github.com/byteplus-sdk/byteplus-go-sdk-v2/byteplus/endpoints"
 )
 
-// SsoRefreshableProvider keeps the SSO token cache in memory while refreshing.
+// SsoRefreshableProvider handles SSO credential retrieval and refresh.
 //
-// It reads the CLI cache on bootstrap and once more only when OAuth rejects the
-// in-memory refresh token with invalid_grant. The SDK never writes the SSO
-// cache file; byteplus-cli remains the sole writer.
+// The SSO token cache is reloaded from disk on every renewal, so tokens
+// refreshed by bp or other processes are reused. A still-valid access_token
+// skips OAuth refresh; Portal GetRoleCredentials is still called for the STS
+// triple. By default a refreshed token stays in memory; when persist is set
+// (RefreshCliCredentials) it is written back to the cache file following the
+// shared cache protocol before Portal GetRoleCredentials is called. Role STS
+// credentials are kept in memory only; the SDK never writes config.json.
 type SsoRefreshableProvider struct {
 	tokenPath   string
 	profile     *cliProfile
 	profileName string
 	configPath  string
 	region      string
+
+	// persist enables writing refreshed tokens back to the cache file.
+	persist bool
+	// outcome records the result of the latest refreshLocked call.
+	outcome refreshOutcome
 
 	mu          sync.Mutex
 	cached      *SsoTokenCache
@@ -82,6 +92,22 @@ func (p *SsoRefreshableProvider) isExpiredLocked() bool {
 	return !time.Now().Before(p.expiration.Add(-time.Minute))
 }
 
+// ssoBaselineKeys are the fields compared before write-back to detect whether
+// another process has updated the cache.
+var ssoBaselineKeys = []string{
+	"start_url", "session_name", "client_id", "client_secret",
+	"access_token", "refresh_token", "expires_at",
+}
+
+// refreshLocked is the core refresh flow; caller must hold p.mu.
+//
+// Flow:
+//  1. Reload the token cache from disk; a missing cache (after 'bp sso logout')
+//     is an error, the in-memory refresh_token is never reused.
+//  2. Fast path: if the cached access_token is still valid, use it.
+//  3. Slow path: OAuth refresh, optionally persist the new token per the
+//     shared cache protocol (token_cache_store.go), then Portal
+//     GetRoleCredentials.
 func (p *SsoRefreshableProvider) refreshLocked() error {
 	// The region is spliced into the OAuth/Portal host names. Validate it
 	// before any network call so a crafted region (e.g. "@host:port/#") cannot
@@ -91,51 +117,42 @@ func (p *SsoRefreshableProvider) refreshLocked() error {
 		return err
 	}
 
-	if p.cached == nil {
-		cache, err := loadSsoTokenCache(p.tokenPath)
-		if err != nil {
-			return err
-		}
-		p.cached = cache
-	}
-
-	if !p.isAccessTokenExpiredLocked() {
-		return p.fetchRoleCredentialsLocked()
-	}
-
-	err := p.refreshAccessTokenLocked(context.Background())
-	if err == nil {
-		return p.fetchRoleCredentialsLocked()
-	}
-	if !isSsoRefreshTokenInvalidErr(err) {
+	p.outcome = refreshOutcome{}
+	cache, raw, err := loadSsoTokenCacheWithRaw(p.tokenPath)
+	if err != nil {
 		return err
 	}
+	p.cached = cache
 
-	diskCache, diskErr := loadSsoTokenCache(p.tokenPath)
-	if diskErr != nil {
-		return wrapSsoRefreshErr(err, diskErr)
-	}
-	if strings.TrimSpace(diskCache.RefreshToken) == "" ||
-		diskCache.RefreshToken == p.cached.RefreshToken {
-		return bytepluserr.New(
-			"CliSsoTokenRefreshExpired",
-			"SSO refresh token has been rejected by the authorization server; please run 'bp sso login' to re-authenticate",
-			err,
-		)
-	}
-
-	p.cached = diskCache
 	if !p.isAccessTokenExpiredLocked() {
 		return p.fetchRoleCredentialsLocked()
 	}
-	if err2 := p.refreshAccessTokenLocked(context.Background()); err2 != nil {
-		return bytepluserr.New(
-			"CliSsoTokenRefreshExpired",
-			"SSO refresh token rejected; reloaded cache from disk but new refresh token also failed; please run 'bp sso login'",
-			err2,
-		)
+
+	if err := p.refreshAccessTokenLocked(context.Background()); err != nil {
+		if isSsoRefreshTokenInvalidErr(err) {
+			return bytepluserr.New(
+				"CliSsoTokenRefreshExpired",
+				"SSO refresh token has been rejected by the authorization server; please run 'bp sso login' to re-authenticate",
+				err,
+			)
+		}
+		return err
+	}
+	p.outcome.refreshed = true
+	if p.persist {
+		p.persistLocked(raw)
 	}
 	return p.fetchRoleCredentialsLocked()
+}
+
+// persistLocked writes the refreshed token back to the cache file.
+func (p *SsoRefreshableProvider) persistLocked(baseline map[string]json.RawMessage) {
+	patch := map[string]json.RawMessage{
+		"access_token": mustMarshalJSON(p.cached.AccessToken),
+		"expires_at":   mustMarshalJSON(p.cached.ExpiresAt),
+	}
+	setIfNotEmpty(patch, "refresh_token", p.cached.RefreshToken)
+	p.outcome.persisted, p.outcome.persistErr = persistRefreshedToken(p.tokenPath, baseline, ssoBaselineKeys, patch, "CliSsoTokenCachePersist")
 }
 
 func (p *SsoRefreshableProvider) isAccessTokenExpiredLocked() bool {
@@ -297,12 +314,4 @@ func isSsoRefreshTokenInvalidErr(err error) bool {
 		cur = uw.Unwrap()
 	}
 	return false
-}
-
-func wrapSsoRefreshErr(refreshErr, diskErr error) error {
-	return bytepluserr.New(
-		"CliSsoTokenRefreshFailed",
-		fmt.Sprintf("SSO refresh token rejected (%v); failed to reload cache from disk: %v; please run 'bp sso login'", refreshErr, diskErr),
-		refreshErr,
-	)
 }
