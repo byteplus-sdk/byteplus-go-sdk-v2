@@ -2,6 +2,11 @@ English | [中文](README_zh.MD)
 
 ### Byteplus SDK for Go
 
+> BytePlus unified Go SDK v2 (`github.com/byteplus-sdk/byteplus-go-sdk-v2`), generated from OpenAPI. **New Go projects should use this repository.** The legacy `byteplus-sdk/byteplus-sdk-golang` remains supported for existing integrations.
+>
+> - Install: `go get github.com/byteplus-sdk/byteplus-go-sdk-v2`
+> - Official docs: [SDK Integration Guide (English)](./docs/0-Overview.md) | [中文](./docs/0-Overview-zh.md)
+
 #### Overview
 
 1. Byteplus Cloud Go SDK.

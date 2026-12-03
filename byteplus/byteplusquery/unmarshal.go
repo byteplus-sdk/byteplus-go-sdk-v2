@@ -7,10 +7,8 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
-	"io/ioutil"
 	"reflect"
 
-	"github.com/byteplus-sdk/byteplus-go-sdk-v2/byteplus/bytepluserr"
 	"github.com/byteplus-sdk/byteplus-go-sdk-v2/byteplus/byteplusutil"
 	"github.com/byteplus-sdk/byteplus-go-sdk-v2/byteplus/request"
 	"github.com/byteplus-sdk/byteplus-go-sdk-v2/byteplus/response"
@@ -27,10 +25,13 @@ var UnmarshalMetaHandler = request.NamedHandler{Name: "byteplussdk.byteplusquery
 func Unmarshal(r *request.Request) {
 	defer r.HTTPResponse.Body.Close()
 	if r.DataFilled() {
-		body, err := ioutil.ReadAll(r.HTTPResponse.Body)
+		body, err := r.ReadResponseBody()
 		if err != nil {
 			fmt.Printf("read byteplusbody err, %v\n", err)
-			r.Error = err
+			r.Error = newResponseError(unmarshalErrorInfo{
+				Request: r,
+				Body:    body,
+			}, request.ErrCodeRead, "failed to read response", err)
 			return
 		}
 
@@ -49,7 +50,10 @@ func Unmarshal(r *request.Request) {
 				decoder.UseNumber()
 				if err = decoder.Decode(&r.Data); err != nil {
 					fmt.Printf("Unmarshal err, %v\n", err)
-					r.Error = err
+					r.Error = newResponseError(unmarshalErrorInfo{
+						Request: r,
+						Body:    body,
+					}, request.ErrCodeSerialization, "failed to decode response", err)
 					return
 				}
 			}
@@ -67,7 +71,10 @@ func Unmarshal(r *request.Request) {
 			}
 			info, err = byteplusutil.ObtainSdkValue("ResponseMetadata.Error.Code", *ptr)
 			if err != nil {
-				r.Error = err
+				r.Error = newResponseError(unmarshalErrorInfo{
+					Request: r,
+					Body:    body,
+				}, request.ErrCodeSerialization, "failed to access response error code", err)
 				return
 			}
 			if info != nil {
@@ -107,7 +114,11 @@ func Unmarshal(r *request.Request) {
 
 			if b, err = json.Marshal(source); err != nil {
 				fmt.Printf("Unmarshal err, %v\n", err)
-				r.Error = err
+				r.Error = newResponseError(unmarshalErrorInfo{
+					Request:  r,
+					Response: &byteplusResponse,
+					Body:     body,
+				}, request.ErrCodeSerialization, "failed to encode response result", err)
 				return
 			}
 			if err = json.Unmarshal(b, &r.Data); err != nil || forceJsonNumberDecoder {
@@ -115,7 +126,11 @@ func Unmarshal(r *request.Request) {
 				decoder.UseNumber()
 				if err = decoder.Decode(&r.Data); err != nil {
 					fmt.Printf("Unmarshal err, %v\n", err)
-					r.Error = err
+					r.Error = newResponseError(unmarshalErrorInfo{
+						Request:  r,
+						Response: &byteplusResponse,
+						Body:     body,
+					}, request.ErrCodeSerialization, "failed to decode response result", err)
 					return
 				}
 			}
@@ -135,7 +150,11 @@ func processBodyError(r *request.Request, byteplusResponse *response.ByteplusRes
 	decoder.UseNumber()
 	if err := decoder.Decode(&byteplusResponse); err != nil {
 		fmt.Printf("Unmarshal err, %v\n", err)
-		r.Error = err
+		r.Error = newResponseError(unmarshalErrorInfo{
+			Request:  r,
+			Response: byteplusResponse,
+			Body:     body,
+		}, request.ErrCodeSerialization, "failed to decode response", err)
 		return true
 	}
 
@@ -149,16 +168,10 @@ func processBodyError(r *request.Request, byteplusResponse *response.ByteplusRes
 		return true
 	}
 	if byteplusResponse.ResponseMetadata.Error != nil && byteplusResponse.ResponseMetadata.Error.Code != "" {
-		r.Error = bytepluserr.NewRequestFailure(
-			bytepluserr.New(byteplusResponse.ResponseMetadata.Error.Code, byteplusResponse.ResponseMetadata.Error.Message, nil),
-			r.HTTPResponse.StatusCode,
-			byteplusResponse.ResponseMetadata.RequestId,
-		)
 		processUnmarshalError(unmarshalErrorInfo{
 			Request:  r,
 			Response: byteplusResponse,
 			Body:     body,
-			Err:      r.Error,
 		})
 		return true
 	}

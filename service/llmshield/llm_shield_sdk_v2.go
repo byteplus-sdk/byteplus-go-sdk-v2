@@ -5,9 +5,12 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"log"
 	"net/http"
 	purl "net/url"
+	"strings"
 	"time"
+	"unicode/utf8"
 )
 
 const (
@@ -182,6 +185,8 @@ func (c *Client) ModerateStreamOld(request *ModerateV2Request, session *Moderate
 		return nil, fmt.Errorf("message cannot be null")
 	}
 
+	debugLogModerateStreamMessage(session.Debug, "current_increment", request.Message)
+
 	if session.Request == nil {
 		session.Request = &ModerateV2Request{
 			Message: &MessageV2{
@@ -203,16 +208,26 @@ func (c *Client) ModerateStreamOld(request *ModerateV2Request, session *Moderate
 	}
 
 	session.StreamSendLen += int64(len(request.Message.Content))
-	if session.currentSendWindow == 0 {
-		session.currentSendWindow = LLM_STREAM_SEND_BASE_WINDOW_V2
+	if session.useFixedSendWindow() && session.SendWindowBytes <= 0 {
+		session.SendWindowBytes = LLM_STREAM_SEND_BASE_WINDOW_V2
 	}
 
 	if session.isNeedSend() != true {
+		debugLogModerateStreamResult(session.Debug, "returned_incremental", nil)
+		if session.useNilOnNotSend() {
+			return nil, nil
+		}
+		if session.useIncrementalReturn() {
+			return emptyIncrementalModerateStreamResponse(session.DefaultBody), nil
+		}
 		return session.DefaultBody, nil
-	} else {
-		session.StreamSendLen = 0
+	}
+	session.StreamSendLen = 0
+	if !session.useFixedSendWindow() && session.currentSendWindow > 0 {
 		session.currentSendWindow = session.currentSendWindow * LLM_STREAM_SEND_EXPONENT_V2
 	}
+
+	debugLogModerateStreamMessage(session.Debug, "actual_submit", session.Request.Message)
 
 	// 将请求结构体序列化为 JSON
 	requestBody, err := json.Marshal(session.Request)
@@ -259,6 +274,18 @@ func (c *Client) ModerateStreamOld(request *ModerateV2Request, session *Moderate
 	if session.Request.MsgID == "" {
 		session.Request.MsgID = response.Result.MsgID
 	}
+	debugLogModerateStreamResult(session.Debug, "current_response", response)
+	if session.useIncrementalReturn() {
+		response, err = trimModerateStreamReplacement(
+			response,
+			session,
+			request.UseStream == 2,
+		)
+		if err != nil {
+			return nil, err
+		}
+	}
+	debugLogModerateStreamResult(session.Debug, "returned_incremental", response)
 	session.DefaultBody = response
 
 	return response, nil
@@ -534,6 +561,163 @@ func (c *Client) ModerateStream(request *ModerateV2Request, ssn interface{}) (*M
 	}
 
 	return mergedResponse, nil
+}
+
+func confirmModerateStreamReplacement(content string, session *ModerateV2StreamSession, flushTail bool) (string, error) {
+	deliveredContent := session.DeliveredReplacementContent
+	var confirmedContent string
+	if flushTail {
+		confirmedContent = content
+	} else if session.LastReplacementContent == "" {
+		session.LastReplacementContent = content
+		return "", nil
+	} else {
+		confirmedContent = content[:commonPrefixLen(session.LastReplacementContent, content)]
+	}
+	if !strings.HasPrefix(confirmedContent, deliveredContent) {
+		return "", fmt.Errorf("replacement content changed after confirmed prefix")
+	}
+
+	incrementalContent := confirmedContent[len(deliveredContent):]
+	session.DeliveredReplacementContent = confirmedContent
+	session.LastReplacementContent = content
+	return incrementalContent, nil
+}
+
+func trimModerateStreamReplacement(response *ModerateV2Response, session *ModerateV2StreamSession, flushTail bool) (*ModerateV2Response, error) {
+	if response == nil {
+		return nil, nil
+	}
+
+	trimmed := cloneModerateV2Response(response)
+	if trimmed == nil {
+		return nil, fmt.Errorf("failed to clone moderate stream response")
+	}
+	replacement := getModerateReplacementMessage(trimmed)
+	fullReplacement := getModerateReplacementMessage(response)
+	if replacement != nil && fullReplacement != nil {
+		content, err := confirmModerateStreamReplacement(fullReplacement.Content, session, flushTail)
+		if err != nil {
+			return nil, err
+		}
+		replacement.Content = content
+	}
+	return trimmed, nil
+}
+
+func getModerateReplacementMessage(response *ModerateV2Response) *MessageV2 {
+	if response == nil ||
+		response.Result.Decision == nil ||
+		response.Result.Decision.Detail == nil ||
+		response.Result.Decision.Detail.ReplaceDetail == nil {
+		return nil
+	}
+	return response.Result.Decision.Detail.ReplaceDetail.Replacement
+}
+
+func cloneModerateV2Response(response *ModerateV2Response) *ModerateV2Response {
+	if response == nil {
+		return nil
+	}
+
+	raw, err := json.Marshal(response)
+	if err != nil {
+		return nil
+	}
+
+	cloned := &ModerateV2Response{}
+	if err := json.Unmarshal(raw, cloned); err != nil {
+		return nil
+	}
+
+	return cloned
+}
+
+func emptyIncrementalModerateStreamResponse(base *ModerateV2Response) *ModerateV2Response {
+	if base == nil {
+		return nil
+	}
+
+	empty := cloneModerateV2Response(base)
+	if empty == nil {
+		return nil
+	}
+
+	empty.Result.ContentInfo = ""
+	if replacement := getModerateReplacementMessage(empty); replacement != nil {
+		replacement.Content = ""
+	}
+
+	return empty
+}
+
+func debugLogModerateStreamMessage(enabled bool, stage string, message *MessageV2) {
+	if !enabled {
+		return
+	}
+	log.Printf("[llmshield][stream debug] %s content=%s", stage, marshalModerateStreamDebugMessage(message))
+}
+
+func debugLogModerateStreamResult(enabled bool, stage string, response *ModerateV2Response) {
+	if !enabled {
+		return
+	}
+	if response == nil {
+		log.Printf("[llmshield][stream debug] %s content_info=%q replacement=%q", stage, "", "")
+		return
+	}
+	log.Printf(
+		"[llmshield][stream debug] %s content_info=%q replacement=%q",
+		stage,
+		response.Result.ContentInfo,
+		getModerateReplacementContent(response),
+	)
+}
+
+func marshalModerateStreamDebugMessage(message *MessageV2) string {
+	if message == nil {
+		return "null"
+	}
+
+	payload := map[string]interface{}{
+		"role":         message.Role,
+		"content":      message.Content,
+		"content_type": message.ContentType,
+	}
+	if len(message.MultiPart) > 0 {
+		payload["multi_part"] = message.MultiPart
+	}
+
+	raw, err := json.Marshal(payload)
+	if err != nil {
+		return fmt.Sprintf("%q", message.Content)
+	}
+	return string(raw)
+}
+
+func getModerateReplacementContent(response *ModerateV2Response) string {
+	if replacement := getModerateReplacementMessage(response); replacement != nil {
+		return replacement.Content
+	}
+	return ""
+}
+
+func commonPrefixLen(left string, right string) int {
+	leftRest := left
+	rightRest := right
+	matchedBytes := 0
+	for len(leftRest) > 0 && len(rightRest) > 0 {
+		leftRune, leftSize := utf8.DecodeRuneInString(leftRest)
+		rightRune, rightSize := utf8.DecodeRuneInString(rightRest)
+		if leftRune != rightRune || leftSize != rightSize {
+			break
+		}
+		matchedBytes += leftSize
+		leftRest = leftRest[leftSize:]
+		rightRest = rightRest[rightSize:]
+	}
+
+	return matchedBytes
 }
 
 func (c *Client) GenerateV2Stream(request *GenerateStreamV2Request) (*GenerateStreamV2Response, error) {

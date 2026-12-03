@@ -62,11 +62,30 @@ const (
 // adaptToResponseTimeoutError is a handler that will replace any top level error
 // to a ErrCodeResponseTimeout, if its child is that.
 func adaptToResponseTimeoutError(req *Request) {
+	details := req.responseDetails
 	if err, ok := req.Error.(bytepluserr.Error); ok {
 		aerr, ok := err.OrigErr().(bytepluserr.Error)
 		if ok && aerr.Code() == ErrCodeResponseTimeout {
+			if aerr == timeoutErr && details != nil &&
+				details.BodyCaptured && !details.BodyComplete {
+				if provider, ok := err.(interface {
+					ResponseDetails() *bytepluserr.ResponseDetails
+				}); ok {
+					if saved := provider.ResponseDetails(); saved != nil {
+						details = saved
+					}
+				}
+			}
 			req.Error = aerr
 		}
+	}
+	// Keep diagnostics when normalizing our body-read timeout, without mutating
+	// the shared sentinel or attaching details to customer-created errors.
+	if req.Error == timeoutErr && details != nil &&
+		details.BodyCaptured && !details.BodyComplete {
+		req.Error = bytepluserr.WithResponseDetails(bytepluserr.New(
+			timeoutErr.Code(), timeoutErr.Message(), timeoutErr.OrigErr(),
+		), details)
 	}
 }
 

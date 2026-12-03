@@ -91,6 +91,13 @@ type RequestFailure interface {
 	RequestID() string
 }
 
+// DetailedRequestFailure optionally exposes an HTTP response snapshot without
+// adding requirements to the existing RequestFailure interface.
+type DetailedRequestFailure interface {
+	RequestFailure
+	ResponseDetails() *ResponseDetails
+}
+
 // NewRequestFailure returns a wrapped error with additional information for
 // request status code, and service requestID.
 //
