@@ -19,7 +19,7 @@ import (
 //    // byteplus sdk func uses an SDK service client to make a request to
 //    // VS20260714.
 //    func myFunc(svc VS20260714API) bool {
-//        // Make svc.CreateVoiceTask request
+//        // Make svc.BindAxb request
 //    }
 //
 //    func main() {
@@ -30,6 +30,22 @@ import (
 //    }
 //
 type VS20260714API interface {
+	BindAxbCommon(*map[string]interface{}) (*map[string]interface{}, error)
+	BindAxbCommonWithContext(byteplus.Context, *map[string]interface{}, ...request.Option) (*map[string]interface{}, error)
+	BindAxbCommonRequest(*map[string]interface{}) (*request.Request, *map[string]interface{})
+
+	BindAxb(*BindAxbInput) (*BindAxbOutput, error)
+	BindAxbWithContext(byteplus.Context, *BindAxbInput, ...request.Option) (*BindAxbOutput, error)
+	BindAxbRequest(*BindAxbInput) (*request.Request, *BindAxbOutput)
+
+	BindAxybCommon(*map[string]interface{}) (*map[string]interface{}, error)
+	BindAxybCommonWithContext(byteplus.Context, *map[string]interface{}, ...request.Option) (*map[string]interface{}, error)
+	BindAxybCommonRequest(*map[string]interface{}) (*request.Request, *map[string]interface{})
+
+	BindAxyb(*BindAxybInput) (*BindAxybOutput, error)
+	BindAxybWithContext(byteplus.Context, *BindAxybInput, ...request.Option) (*BindAxybOutput, error)
+	BindAxybRequest(*BindAxybInput) (*request.Request, *BindAxybOutput)
+
 	CreateVoiceTaskCommon(*map[string]interface{}) (*map[string]interface{}, error)
 	CreateVoiceTaskCommonWithContext(byteplus.Context, *map[string]interface{}, ...request.Option) (*map[string]interface{}, error)
 	CreateVoiceTaskCommonRequest(*map[string]interface{}) (*request.Request, *map[string]interface{})
@@ -37,6 +53,22 @@ type VS20260714API interface {
 	CreateVoiceTask(*CreateVoiceTaskInput) (*CreateVoiceTaskOutput, error)
 	CreateVoiceTaskWithContext(byteplus.Context, *CreateVoiceTaskInput, ...request.Option) (*CreateVoiceTaskOutput, error)
 	CreateVoiceTaskRequest(*CreateVoiceTaskInput) (*request.Request, *CreateVoiceTaskOutput)
+
+	LiftPnsCommon(*map[string]interface{}) (*map[string]interface{}, error)
+	LiftPnsCommonWithContext(byteplus.Context, *map[string]interface{}, ...request.Option) (*map[string]interface{}, error)
+	LiftPnsCommonRequest(*map[string]interface{}) (*request.Request, *map[string]interface{})
+
+	LiftPns(*LiftPnsInput) (*LiftPnsOutput, error)
+	LiftPnsWithContext(byteplus.Context, *LiftPnsInput, ...request.Option) (*LiftPnsOutput, error)
+	LiftPnsRequest(*LiftPnsInput) (*request.Request, *LiftPnsOutput)
+
+	QueryPnsCommon(*map[string]interface{}) (*map[string]interface{}, error)
+	QueryPnsCommonWithContext(byteplus.Context, *map[string]interface{}, ...request.Option) (*map[string]interface{}, error)
+	QueryPnsCommonRequest(*map[string]interface{}) (*request.Request, *map[string]interface{})
+
+	QueryPns(*QueryPnsInput) (*QueryPnsOutput, error)
+	QueryPnsWithContext(byteplus.Context, *QueryPnsInput, ...request.Option) (*QueryPnsOutput, error)
+	QueryPnsRequest(*QueryPnsInput) (*request.Request, *QueryPnsOutput)
 }
 
 var _ VS20260714API = (*VS20260714)(nil)
