@@ -106,3 +106,37 @@ func TestSsoRefreshDoesNotRewriteTokenCache(t *testing.T) {
 		t.Fatalf("SDK must not rewrite SSO token cache.\nbefore: %s\nafter:  %s", before, string(afterData))
 	}
 }
+
+// bp writes client_secret_expires_at only when the registration response
+// carries it (omitempty); 0 / missing means the client secret never expires
+// (bp CLI clientSecretExpired), so the refresh must still happen.
+func TestSsoRefreshWithoutClientSecretExpiry(t *testing.T) {
+	for name, expiresAt := range map[string]int64{"missing": 0, "negative": -1} {
+		t.Run(name, func(t *testing.T) {
+			dir := t.TempDir()
+			tokenPath := filepath.Join(dir, "sso", "cache", "token.json")
+			writeSsoTokenCacheForTest(t, tokenPath, &SsoTokenCache{
+				StartURL:              "https://signin.byteplus.com/sso/start",
+				SessionName:           "session-a",
+				AccessToken:           "old-access",
+				ExpiresAt:             time.Now().Add(-time.Hour).UTC().Format(time.RFC3339),
+				ClientId:              "client-id",
+				ClientSecret:          "client-secret",
+				ClientSecretExpiresAt: expiresAt,
+				RefreshToken:          "old-refresh",
+				Region:                "ap-southeast-1",
+			})
+			provider := newSsoRefreshableProvider(tokenPath, &cliProfile{AccountId: "12345678", RoleName: "RoleA"}, "default", filepath.Join(dir, "config.json"), "ap-southeast-1")
+			provider.oauthClientFactory = func(string) OAuthClientAPI { return fakeSsoOAuthClient{t: t} }
+			provider.portalClientFactory = func(string) PortalClientAPI { return fakeSsoPortalClient{t: t} }
+
+			value, err := provider.Retrieve()
+			if err != nil {
+				t.Fatalf("Retrieve: %v", err)
+			}
+			if value.AccessKeyID != "AK_REFRESHED" {
+				t.Fatalf("unexpected credential value: %+v", value)
+			}
+		})
+	}
+}

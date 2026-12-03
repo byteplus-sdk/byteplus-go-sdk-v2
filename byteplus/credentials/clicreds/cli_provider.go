@@ -20,13 +20,17 @@ const (
 	CliProviderName        = "CliProvider"
 	modeSSO                = "sso"
 	modeAK                 = "ak"
-	modeRamRoleArn         = "ramrolearn"
+	modeIamRole            = "iamrole"
 	modeOIDC               = "oidc"
 	modeEcsRole            = "ecsrole"
 	modeConsoleLogin       = "console-login"
 	defaultRegion          = "ap-southeast-1"
 	loginCacheDirectoryEnv = "BYTEPLUS_LOGIN_CACHE_DIRECTORY"
 )
+
+// modeLegacyRamRoleArn is the earlier name of modeIamRole. It is still accepted
+// so that existing CLI profiles keep working, but it is no longer documented.
+const modeLegacyRamRoleArn = "ramrolearn"
 
 type cliConfigure struct {
 	Current     string                 `json:"current"`
@@ -102,7 +106,10 @@ type CliProvider struct {
 	configPath string
 	cacheDir   string
 	profile    string
-	delegate   credentials.Provider
+	// persist makes console-login / SSO delegates write refreshed tokens back
+	// to the shared token cache. Only set by NewPersistentCliProvider.
+	persist  bool
+	delegate credentials.Provider
 
 	retrieved     bool
 	hasExpiration bool
@@ -185,14 +192,13 @@ func (p *CliProvider) Retrieve() (credentials.Value, error) {
 		)
 	}
 
-	mode := strings.ToLower(strings.TrimSpace(profile.Mode))
-	switch mode {
+	switch normalizeMode(profile.Mode) {
 	case "", modeAK:
 		return p.retrieveAK(profile, profileName, configPath)
 	case modeSSO:
 		return p.retrieveSSO(profile, profileName, configPath, cfg)
-	case modeRamRoleArn:
-		return p.retrieveRamRoleArn(profile, profileName, configPath)
+	case modeIamRole:
+		return p.retrieveIamRole(profile, profileName, configPath)
 	case modeOIDC:
 		return p.retrieveOIDC(profile, profileName, configPath)
 	case modeEcsRole:
@@ -206,6 +212,13 @@ func (p *CliProvider) Retrieve() (credentials.Value, error) {
 			nil,
 		)
 	}
+}
+
+// ResolveCliConfigPath returns the CLI config file path used by CliProvider:
+// configPath when non-empty, otherwise BYTEPLUS_CLI_CONFIG_FILE, otherwise
+// ~/.byteplus/config.json. It returns "" when the home directory is unknown.
+func ResolveCliConfigPath(configPath string) string {
+	return resolveCliConfigPath(configPath)
 }
 
 func resolveCliConfigPath(configPath string) string {
@@ -270,7 +283,9 @@ func (p *CliProvider) retrieveSSO(profile *cliProfile, profileName, configPath s
 		if err != nil {
 			return credentials.Value{ProviderName: CliProviderName}, err
 		}
-		p.delegate = newSsoRefreshableProvider(tokenPath, profile, profileName, configPath, region)
+		sso := newSsoRefreshableProvider(tokenPath, profile, profileName, configPath, region)
+		sso.persist = p.persist
+		p.delegate = sso
 	}
 	return p.delegate.Retrieve()
 }
@@ -389,62 +404,85 @@ func (p *CliProvider) resolveTokenCachePath(startURL, sessionName, profileName, 
 	return tokenPath, nil
 }
 
-func (p *CliProvider) retrieveRamRoleArn(profile *cliProfile, profileName, configPath string) (credentials.Value, error) {
+// normalizeMode returns the trimmed, lower-case profile mode and maps the
+// legacy name of the IAM role mode to modeIamRole.
+func normalizeMode(mode string) string {
+	mode = strings.ToLower(strings.TrimSpace(mode))
+	switch mode {
+	case modeLegacyRamRoleArn:
+		return modeIamRole
+	}
+	return mode
+}
+
+// retrieveIamRole assumes trn:iam::<account-id>:role/<role-name> with the
+// profile's AK/SK (and optional session token) through STS AssumeRole.
+func (p *CliProvider) retrieveIamRole(profile *cliProfile, profileName, configPath string) (credentials.Value, error) {
 	if p.delegate == nil {
-		if len(profile.AccessKey) == 0 {
-			return credentials.Value{ProviderName: CliProviderName}, bytepluserr.New(
-				"CliConfigAccessKey",
-				fmt.Sprintf("cli config profile %s in %s did not contain access-key (required for RamRoleArn mode)", profileName, configPath),
-				nil,
-			)
-		}
-		if len(profile.SecretKey) == 0 {
-			return credentials.Value{ProviderName: CliProviderName}, bytepluserr.New(
-				"CliConfigSecretKey",
-				fmt.Sprintf("cli config profile %s in %s did not contain secret-key (required for RamRoleArn mode)", profileName, configPath),
-				nil,
-			)
-		}
-		if len(strings.TrimSpace(profile.RoleName)) == 0 {
-			return credentials.Value{ProviderName: CliProviderName}, bytepluserr.New(
-				"CliConfigRoleNameMissing",
-				fmt.Sprintf("cli config profile %s in %s did not contain role-name (required for RamRoleArn mode)", profileName, configPath),
-				nil,
-			)
-		}
-		if len(strings.TrimSpace(profile.AccountId)) == 0 {
-			return credentials.Value{ProviderName: CliProviderName}, bytepluserr.New(
-				"CliConfigAccountIDMissing",
-				fmt.Sprintf("cli config profile %s in %s did not contain account-id (required for RamRoleArn mode)", profileName, configPath),
-				nil,
-			)
-		}
-		region := strings.TrimSpace(profile.Region)
-		if region == "" {
-			region = defaultRegion
-		}
-		schema := "https"
-		if profile.DisableSSL {
-			schema = "http"
-		}
-		host := credentials.DefaultEndpoint
-		stsProvider := &credentials.StsProvider{
-			StsValue: credentials.StsValue{
-				AccessKey:       profile.AccessKey,
-				SecurityKey:     profile.SecretKey,
-				SessionToken:    profile.SessionToken,
-				RoleName:        profile.RoleName,
-				AccountId:       profile.AccountId,
-				Region:          region,
-				Schema:          schema,
-				Host:            host,
-				Timeout:         5 * time.Second,
-				DurationSeconds: 3600,
-			},
+		stsProvider, err := newIamRoleProvider(profile, profileName, configPath)
+		if err != nil {
+			return credentials.Value{ProviderName: CliProviderName}, err
 		}
 		p.delegate = stsProvider
 	}
 	return p.delegate.Retrieve()
+}
+
+// newIamRoleProvider validates an IAM role profile and builds the STS
+// AssumeRole provider for it.
+func newIamRoleProvider(profile *cliProfile, profileName, configPath string) (*credentials.StsProvider, error) {
+	if len(profile.AccessKey) == 0 {
+		return nil, bytepluserr.New(
+			"CliConfigAccessKey",
+			fmt.Sprintf("cli config profile %s in %s did not contain access-key (required for iamrole mode)", profileName, configPath),
+			nil,
+		)
+	}
+	if len(profile.SecretKey) == 0 {
+		return nil, bytepluserr.New(
+			"CliConfigSecretKey",
+			fmt.Sprintf("cli config profile %s in %s did not contain secret-key (required for iamrole mode)", profileName, configPath),
+			nil,
+		)
+	}
+	if len(strings.TrimSpace(profile.RoleName)) == 0 {
+		return nil, bytepluserr.New(
+			"CliConfigRoleNameMissing",
+			fmt.Sprintf("cli config profile %s in %s did not contain role-name (required for iamrole mode)", profileName, configPath),
+			nil,
+		)
+	}
+	if len(strings.TrimSpace(profile.AccountId)) == 0 {
+		return nil, bytepluserr.New(
+			"CliConfigAccountIDMissing",
+			fmt.Sprintf("cli config profile %s in %s did not contain account-id (required for iamrole mode)", profileName, configPath),
+			nil,
+		)
+	}
+	region := strings.TrimSpace(profile.Region)
+	if region == "" {
+		region = defaultRegion
+	}
+	schema := "https"
+	if profile.DisableSSL {
+		schema = "http"
+	}
+	host := credentials.DefaultEndpoint
+	stsProvider := &credentials.StsProvider{
+		StsValue: credentials.StsValue{
+			AccessKey:       profile.AccessKey,
+			SecurityKey:     profile.SecretKey,
+			SessionToken:    profile.SessionToken,
+			RoleName:        profile.RoleName,
+			AccountId:       profile.AccountId,
+			Region:          region,
+			Schema:          schema,
+			Host:            host,
+			Timeout:         5 * time.Second,
+			DurationSeconds: 3600,
+		},
+	}
+	return stsProvider, nil
 }
 
 func (p *CliProvider) retrieveOIDC(profile *cliProfile, profileName, configPath string) (credentials.Value, error) {
@@ -505,7 +543,9 @@ func (p *CliProvider) retrieveConsoleLogin(profile *cliProfile, profileName, con
 	}
 
 	if p.delegate == nil {
-		p.delegate = newConsoleLoginRefreshableProvider(loginSession, resolveLoginCacheDir(configPath))
+		login := newConsoleLoginRefreshableProvider(loginSession, resolveLoginCacheDir(configPath))
+		login.persist = p.persist
+		p.delegate = login
 	}
 	return p.delegate.Retrieve()
 }
@@ -518,16 +558,24 @@ func resolveLoginCacheDir(configPath string) string {
 }
 
 func loadSsoTokenCache(path string) (*SsoTokenCache, error) {
+	cache, _, err := loadSsoTokenCacheWithRaw(path)
+	return cache, err
+}
+
+// loadSsoTokenCacheWithRaw reads the SSO token cache and also returns the raw
+// JSON object, used to keep unknown fields and detect concurrent updates when
+// writing back.
+func loadSsoTokenCacheWithRaw(path string) (*SsoTokenCache, map[string]json.RawMessage, error) {
 	data, err := ioutil.ReadFile(path)
 	if err != nil {
-		return nil, bytepluserr.New(
+		return nil, nil, bytepluserr.New(
 			"CliSsoTokenCacheLoad",
 			fmt.Sprintf("failed to load sso token cache file %s; please run 'bp sso login' to re-authenticate", path),
 			err,
 		)
 	}
 	if len(strings.TrimSpace(string(data))) == 0 {
-		return nil, bytepluserr.New(
+		return nil, nil, bytepluserr.New(
 			"CliSsoTokenCacheEmpty",
 			fmt.Sprintf("sso token cache file %s was empty; please run 'bp sso login' to re-authenticate", path),
 			nil,
@@ -535,14 +583,19 @@ func loadSsoTokenCache(path string) (*SsoTokenCache, error) {
 	}
 
 	cache := &SsoTokenCache{}
-	if err := json.Unmarshal(data, cache); err != nil {
-		return nil, bytepluserr.New(
+	var raw map[string]json.RawMessage
+	err = json.Unmarshal(data, &raw)
+	if err == nil {
+		err = json.Unmarshal(data, cache)
+	}
+	if err != nil || raw == nil {
+		return nil, nil, bytepluserr.New(
 			"CliSsoTokenCacheUnmarshal",
 			fmt.Sprintf("failed to unmarshal sso token cache file %s; please run 'bp sso login' to re-authenticate", path),
 			err,
 		)
 	}
-	return cache, nil
+	return cache, raw, nil
 }
 
 func isTokenExpired(expiresAt string) (bool, error) {
@@ -614,8 +667,10 @@ func isRefreshTokenExpired(cache *SsoTokenCache) (bool, error) {
 	if cache == nil {
 		return true, fmt.Errorf("token cache is nil")
 	}
+	// 0 / missing (bp writes the field with omitempty) means the client
+	// registration does not expire, matching bp CLI.
 	if cache.ClientSecretExpiresAt <= 0 {
-		return true, fmt.Errorf("refresh token expiration is missing")
+		return false, nil
 	}
 	exp := UnixTimestampToTime(cache.ClientSecretExpiresAt)
 	if exp.IsZero() {
