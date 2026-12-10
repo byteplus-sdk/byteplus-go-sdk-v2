@@ -310,6 +310,14 @@ type NATGATEWAYAPI interface {
 	ModifyNatIpLimitRuleAttributesWithContext(byteplus.Context, *ModifyNatIpLimitRuleAttributesInput, ...request.Option) (*ModifyNatIpLimitRuleAttributesOutput, error)
 	ModifyNatIpLimitRuleAttributesRequest(*ModifyNatIpLimitRuleAttributesInput) (*request.Request, *ModifyNatIpLimitRuleAttributesOutput)
 
+	ModifyNatProxyAttributesCommon(*map[string]interface{}) (*map[string]interface{}, error)
+	ModifyNatProxyAttributesCommonWithContext(byteplus.Context, *map[string]interface{}, ...request.Option) (*map[string]interface{}, error)
+	ModifyNatProxyAttributesCommonRequest(*map[string]interface{}) (*request.Request, *map[string]interface{})
+
+	ModifyNatProxyAttributes(*ModifyNatProxyAttributesInput) (*ModifyNatProxyAttributesOutput, error)
+	ModifyNatProxyAttributesWithContext(byteplus.Context, *ModifyNatProxyAttributesInput, ...request.Option) (*ModifyNatProxyAttributesOutput, error)
+	ModifyNatProxyAttributesRequest(*ModifyNatProxyAttributesInput) (*request.Request, *ModifyNatProxyAttributesOutput)
+
 	ModifyNatProxyRuleAttributesCommon(*map[string]interface{}) (*map[string]interface{}, error)
 	ModifyNatProxyRuleAttributesCommonWithContext(byteplus.Context, *map[string]interface{}, ...request.Option) (*map[string]interface{}, error)
 	ModifyNatProxyRuleAttributesCommonRequest(*map[string]interface{}) (*request.Request, *map[string]interface{})
