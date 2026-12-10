@@ -326,6 +326,14 @@ type VPCAPI interface {
 	CreateNetworkInterfaceWithContext(byteplus.Context, *CreateNetworkInterfaceInput, ...request.Option) (*CreateNetworkInterfaceOutput, error)
 	CreateNetworkInterfaceRequest(*CreateNetworkInterfaceInput) (*request.Request, *CreateNetworkInterfaceOutput)
 
+	CreatePortRangeListCommon(*map[string]interface{}) (*map[string]interface{}, error)
+	CreatePortRangeListCommonWithContext(byteplus.Context, *map[string]interface{}, ...request.Option) (*map[string]interface{}, error)
+	CreatePortRangeListCommonRequest(*map[string]interface{}) (*request.Request, *map[string]interface{})
+
+	CreatePortRangeList(*CreatePortRangeListInput) (*CreatePortRangeListOutput, error)
+	CreatePortRangeListWithContext(byteplus.Context, *CreatePortRangeListInput, ...request.Option) (*CreatePortRangeListOutput, error)
+	CreatePortRangeListRequest(*CreatePortRangeListInput) (*request.Request, *CreatePortRangeListOutput)
+
 	CreatePrefixListCommon(*map[string]interface{}) (*map[string]interface{}, error)
 	CreatePrefixListCommonWithContext(byteplus.Context, *map[string]interface{}, ...request.Option) (*map[string]interface{}, error)
 	CreatePrefixListCommonRequest(*map[string]interface{}) (*request.Request, *map[string]interface{})
@@ -534,6 +542,14 @@ type VPCAPI interface {
 	DeleteNetworkInterfaceWithContext(byteplus.Context, *DeleteNetworkInterfaceInput, ...request.Option) (*DeleteNetworkInterfaceOutput, error)
 	DeleteNetworkInterfaceRequest(*DeleteNetworkInterfaceInput) (*request.Request, *DeleteNetworkInterfaceOutput)
 
+	DeletePortRangeListCommon(*map[string]interface{}) (*map[string]interface{}, error)
+	DeletePortRangeListCommonWithContext(byteplus.Context, *map[string]interface{}, ...request.Option) (*map[string]interface{}, error)
+	DeletePortRangeListCommonRequest(*map[string]interface{}) (*request.Request, *map[string]interface{})
+
+	DeletePortRangeList(*DeletePortRangeListInput) (*DeletePortRangeListOutput, error)
+	DeletePortRangeListWithContext(byteplus.Context, *DeletePortRangeListInput, ...request.Option) (*DeletePortRangeListOutput, error)
+	DeletePortRangeListRequest(*DeletePortRangeListInput) (*request.Request, *DeletePortRangeListOutput)
+
 	DeletePrefixListCommon(*map[string]interface{}) (*map[string]interface{}, error)
 	DeletePrefixListCommonWithContext(byteplus.Context, *map[string]interface{}, ...request.Option) (*map[string]interface{}, error)
 	DeletePrefixListCommonRequest(*map[string]interface{}) (*request.Request, *map[string]interface{})
@@ -710,14 +726,6 @@ type VPCAPI interface {
 	DescribeIpAddressPoolsWithContext(byteplus.Context, *DescribeIpAddressPoolsInput, ...request.Option) (*DescribeIpAddressPoolsOutput, error)
 	DescribeIpAddressPoolsRequest(*DescribeIpAddressPoolsInput) (*request.Request, *DescribeIpAddressPoolsOutput)
 
-	DescribeIpamCloudMonitorDimensionsCommon(*map[string]interface{}) (*map[string]interface{}, error)
-	DescribeIpamCloudMonitorDimensionsCommonWithContext(byteplus.Context, *map[string]interface{}, ...request.Option) (*map[string]interface{}, error)
-	DescribeIpamCloudMonitorDimensionsCommonRequest(*map[string]interface{}) (*request.Request, *map[string]interface{})
-
-	DescribeIpamCloudMonitorDimensions(*DescribeIpamCloudMonitorDimensionsInput) (*DescribeIpamCloudMonitorDimensionsOutput, error)
-	DescribeIpamCloudMonitorDimensionsWithContext(byteplus.Context, *DescribeIpamCloudMonitorDimensionsInput, ...request.Option) (*DescribeIpamCloudMonitorDimensionsOutput, error)
-	DescribeIpamCloudMonitorDimensionsRequest(*DescribeIpamCloudMonitorDimensionsInput) (*request.Request, *DescribeIpamCloudMonitorDimensionsOutput)
-
 	DescribeIpamDiscoveredResourceCidrsCommon(*map[string]interface{}) (*map[string]interface{}, error)
 	DescribeIpamDiscoveredResourceCidrsCommonWithContext(byteplus.Context, *map[string]interface{}, ...request.Option) (*map[string]interface{}, error)
 	DescribeIpamDiscoveredResourceCidrsCommonRequest(*map[string]interface{}) (*request.Request, *map[string]interface{})
@@ -885,6 +893,22 @@ type VPCAPI interface {
 	DescribeNetworkInterfaces(*DescribeNetworkInterfacesInput) (*DescribeNetworkInterfacesOutput, error)
 	DescribeNetworkInterfacesWithContext(byteplus.Context, *DescribeNetworkInterfacesInput, ...request.Option) (*DescribeNetworkInterfacesOutput, error)
 	DescribeNetworkInterfacesRequest(*DescribeNetworkInterfacesInput) (*request.Request, *DescribeNetworkInterfacesOutput)
+
+	DescribePortRangeListAssociationsCommon(*map[string]interface{}) (*map[string]interface{}, error)
+	DescribePortRangeListAssociationsCommonWithContext(byteplus.Context, *map[string]interface{}, ...request.Option) (*map[string]interface{}, error)
+	DescribePortRangeListAssociationsCommonRequest(*map[string]interface{}) (*request.Request, *map[string]interface{})
+
+	DescribePortRangeListAssociations(*DescribePortRangeListAssociationsInput) (*DescribePortRangeListAssociationsOutput, error)
+	DescribePortRangeListAssociationsWithContext(byteplus.Context, *DescribePortRangeListAssociationsInput, ...request.Option) (*DescribePortRangeListAssociationsOutput, error)
+	DescribePortRangeListAssociationsRequest(*DescribePortRangeListAssociationsInput) (*request.Request, *DescribePortRangeListAssociationsOutput)
+
+	DescribePortRangeListsCommon(*map[string]interface{}) (*map[string]interface{}, error)
+	DescribePortRangeListsCommonWithContext(byteplus.Context, *map[string]interface{}, ...request.Option) (*map[string]interface{}, error)
+	DescribePortRangeListsCommonRequest(*map[string]interface{}) (*request.Request, *map[string]interface{})
+
+	DescribePortRangeLists(*DescribePortRangeListsInput) (*DescribePortRangeListsOutput, error)
+	DescribePortRangeListsWithContext(byteplus.Context, *DescribePortRangeListsInput, ...request.Option) (*DescribePortRangeListsOutput, error)
+	DescribePortRangeListsRequest(*DescribePortRangeListsInput) (*request.Request, *DescribePortRangeListsOutput)
 
 	DescribePrefixListAssociationsCommon(*map[string]interface{}) (*map[string]interface{}, error)
 	DescribePrefixListAssociationsCommonWithContext(byteplus.Context, *map[string]interface{}, ...request.Option) (*map[string]interface{}, error)
@@ -1310,6 +1334,14 @@ type VPCAPI interface {
 	ModifyNetworkInterfaceAttributesWithContext(byteplus.Context, *ModifyNetworkInterfaceAttributesInput, ...request.Option) (*ModifyNetworkInterfaceAttributesOutput, error)
 	ModifyNetworkInterfaceAttributesRequest(*ModifyNetworkInterfaceAttributesInput) (*request.Request, *ModifyNetworkInterfaceAttributesOutput)
 
+	ModifyPortRangeListCommon(*map[string]interface{}) (*map[string]interface{}, error)
+	ModifyPortRangeListCommonWithContext(byteplus.Context, *map[string]interface{}, ...request.Option) (*map[string]interface{}, error)
+	ModifyPortRangeListCommonRequest(*map[string]interface{}) (*request.Request, *map[string]interface{})
+
+	ModifyPortRangeList(*ModifyPortRangeListInput) (*ModifyPortRangeListOutput, error)
+	ModifyPortRangeListWithContext(byteplus.Context, *ModifyPortRangeListInput, ...request.Option) (*ModifyPortRangeListOutput, error)
+	ModifyPortRangeListRequest(*ModifyPortRangeListInput) (*request.Request, *ModifyPortRangeListOutput)
+
 	ModifyPrefixListCommon(*map[string]interface{}) (*map[string]interface{}, error)
 	ModifyPrefixListCommonWithContext(byteplus.Context, *map[string]interface{}, ...request.Option) (*map[string]interface{}, error)
 	ModifyPrefixListCommonRequest(*map[string]interface{}) (*request.Request, *map[string]interface{})
@@ -1429,6 +1461,14 @@ type VPCAPI interface {
 	ProvisionIpamPoolCidr(*ProvisionIpamPoolCidrInput) (*ProvisionIpamPoolCidrOutput, error)
 	ProvisionIpamPoolCidrWithContext(byteplus.Context, *ProvisionIpamPoolCidrInput, ...request.Option) (*ProvisionIpamPoolCidrOutput, error)
 	ProvisionIpamPoolCidrRequest(*ProvisionIpamPoolCidrInput) (*request.Request, *ProvisionIpamPoolCidrOutput)
+
+	PublishRouteEntriesToDxgwCommon(*map[string]interface{}) (*map[string]interface{}, error)
+	PublishRouteEntriesToDxgwCommonWithContext(byteplus.Context, *map[string]interface{}, ...request.Option) (*map[string]interface{}, error)
+	PublishRouteEntriesToDxgwCommonRequest(*map[string]interface{}) (*request.Request, *map[string]interface{})
+
+	PublishRouteEntriesToDxgw(*PublishRouteEntriesToDxgwInput) (*PublishRouteEntriesToDxgwOutput, error)
+	PublishRouteEntriesToDxgwWithContext(byteplus.Context, *PublishRouteEntriesToDxgwInput, ...request.Option) (*PublishRouteEntriesToDxgwOutput, error)
+	PublishRouteEntriesToDxgwRequest(*PublishRouteEntriesToDxgwInput) (*request.Request, *PublishRouteEntriesToDxgwOutput)
 
 	ReleaseEipAddressCommon(*map[string]interface{}) (*map[string]interface{}, error)
 	ReleaseEipAddressCommonWithContext(byteplus.Context, *map[string]interface{}, ...request.Option) (*map[string]interface{}, error)
@@ -1557,6 +1597,14 @@ type VPCAPI interface {
 	UpdateNetworkAclEntries(*UpdateNetworkAclEntriesInput) (*UpdateNetworkAclEntriesOutput, error)
 	UpdateNetworkAclEntriesWithContext(byteplus.Context, *UpdateNetworkAclEntriesInput, ...request.Option) (*UpdateNetworkAclEntriesOutput, error)
 	UpdateNetworkAclEntriesRequest(*UpdateNetworkAclEntriesInput) (*request.Request, *UpdateNetworkAclEntriesOutput)
+
+	WithdrawRouteEntriesFromDxgwCommon(*map[string]interface{}) (*map[string]interface{}, error)
+	WithdrawRouteEntriesFromDxgwCommonWithContext(byteplus.Context, *map[string]interface{}, ...request.Option) (*map[string]interface{}, error)
+	WithdrawRouteEntriesFromDxgwCommonRequest(*map[string]interface{}) (*request.Request, *map[string]interface{})
+
+	WithdrawRouteEntriesFromDxgw(*WithdrawRouteEntriesFromDxgwInput) (*WithdrawRouteEntriesFromDxgwOutput, error)
+	WithdrawRouteEntriesFromDxgwWithContext(byteplus.Context, *WithdrawRouteEntriesFromDxgwInput, ...request.Option) (*WithdrawRouteEntriesFromDxgwOutput, error)
+	WithdrawRouteEntriesFromDxgwRequest(*WithdrawRouteEntriesFromDxgwInput) (*request.Request, *WithdrawRouteEntriesFromDxgwOutput)
 }
 
 var _ VPCAPI = (*VPC)(nil)
