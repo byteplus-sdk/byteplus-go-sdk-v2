@@ -138,6 +138,7 @@ var defaultEndpoint = map[string]*ServiceEndpointInfo{
 	"autoscaling":    {Service: "autoscaling", IsGlobal: false, GoChinaEnabled: true},
 	"aidap":          {Service: "aidap", IsGlobal: false, GoChinaEnabled: false},
 	"mse":            {Service: "mse", IsGlobal: false, GoChinaEnabled: false},
+	"audio_drama":    {Service: "audio_drama", IsGlobal: false, GoChinaEnabled: false},
 }
 
 func standardizeDomainServiceCode(serviceCode string) string {
