@@ -168,7 +168,7 @@ func (s *DataForSendBatchMessageOutput) SetMessageId(v string) *DataForSendBatch
 type PriorityForSendBatchMessageInput struct {
 	_ struct{} `type:"structure" json:",omitempty"`
 
-	ChannelType *string `type:"string" json:",omitempty"`
+	ChannelType *string `type:"string" json:",omitempty" enum:"EnumOfChannelTypeForSendBatchMessageInput"`
 
 	Failback *string `type:"string" json:",omitempty"`
 
@@ -268,6 +268,8 @@ func (s *ReceiverForSendBatchMessageInput) SetReceiver(v string) *ReceiverForSen
 type SendBatchMessageInput struct {
 	_ struct{} `type:"structure" json:",omitempty"`
 
+	BpRcsSender *string `type:"string" json:",omitempty"`
+
 	LanguageCode *string `type:"string" json:",omitempty"`
 
 	Priority []*PriorityForSendBatchMessageInput `type:"list"`
@@ -280,9 +282,13 @@ type SendBatchMessageInput struct {
 	// Sid is a required field
 	Sid *string `type:"string" json:",omitempty" required:"true"`
 
+	SmsSender *string `type:"string" json:",omitempty"`
+
 	Tag *string `type:"string" json:",omitempty"`
 
 	TaskName *string `type:"string" json:",omitempty"`
+
+	WhatsappSender *string `type:"string" json:",omitempty"`
 }
 
 // String returns the string representation
@@ -309,6 +315,12 @@ func (s *SendBatchMessageInput) Validate() error {
 		return invalidParams
 	}
 	return nil
+}
+
+// SetBpRcsSender sets the BpRcsSender field's value.
+func (s *SendBatchMessageInput) SetBpRcsSender(v string) *SendBatchMessageInput {
+	s.BpRcsSender = &v
+	return s
 }
 
 // SetLanguageCode sets the LanguageCode field's value.
@@ -341,6 +353,12 @@ func (s *SendBatchMessageInput) SetSid(v string) *SendBatchMessageInput {
 	return s
 }
 
+// SetSmsSender sets the SmsSender field's value.
+func (s *SendBatchMessageInput) SetSmsSender(v string) *SendBatchMessageInput {
+	s.SmsSender = &v
+	return s
+}
+
 // SetTag sets the Tag field's value.
 func (s *SendBatchMessageInput) SetTag(v string) *SendBatchMessageInput {
 	s.Tag = &v
@@ -350,6 +368,12 @@ func (s *SendBatchMessageInput) SetTag(v string) *SendBatchMessageInput {
 // SetTaskName sets the TaskName field's value.
 func (s *SendBatchMessageInput) SetTaskName(v string) *SendBatchMessageInput {
 	s.TaskName = &v
+	return s
+}
+
+// SetWhatsappSender sets the WhatsappSender field's value.
+func (s *SendBatchMessageInput) SetWhatsappSender(v string) *SendBatchMessageInput {
+	s.WhatsappSender = &v
 	return s
 }
 
@@ -392,3 +416,26 @@ func (s *SendBatchMessageOutput) SetSuccess(v bool) *SendBatchMessageOutput {
 	s.Success = &v
 	return s
 }
+
+const (
+	// EnumOfChannelTypeForSendBatchMessageInputWhatsApp is a EnumOfChannelTypeForSendBatchMessageInput enum value
+	EnumOfChannelTypeForSendBatchMessageInputWhatsApp = "WhatsApp"
+
+	// EnumOfChannelTypeForSendBatchMessageInputSms is a EnumOfChannelTypeForSendBatchMessageInput enum value
+	EnumOfChannelTypeForSendBatchMessageInputSms = "SMS"
+
+	// EnumOfChannelTypeForSendBatchMessageInputVms is a EnumOfChannelTypeForSendBatchMessageInput enum value
+	EnumOfChannelTypeForSendBatchMessageInputVms = "VMS"
+
+	// EnumOfChannelTypeForSendBatchMessageInputAim is a EnumOfChannelTypeForSendBatchMessageInput enum value
+	EnumOfChannelTypeForSendBatchMessageInputAim = "AIM"
+
+	// EnumOfChannelTypeForSendBatchMessageInputVolcSms is a EnumOfChannelTypeForSendBatchMessageInput enum value
+	EnumOfChannelTypeForSendBatchMessageInputVolcSms = "VOLC_SMS"
+
+	// EnumOfChannelTypeForSendBatchMessageInputVolcRcs is a EnumOfChannelTypeForSendBatchMessageInput enum value
+	EnumOfChannelTypeForSendBatchMessageInputVolcRcs = "VOLC_RCS"
+
+	// EnumOfChannelTypeForSendBatchMessageInputBpRcs is a EnumOfChannelTypeForSendBatchMessageInput enum value
+	EnumOfChannelTypeForSendBatchMessageInputBpRcs = "BP_RCS"
+)
