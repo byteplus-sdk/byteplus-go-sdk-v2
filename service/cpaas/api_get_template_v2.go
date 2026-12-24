@@ -32,7 +32,7 @@ const opGetTemplateV2Common = "GetTemplateV2"
 func (c *CPAAS) GetTemplateV2CommonRequest(input *map[string]interface{}) (req *request.Request, output *map[string]interface{}) {
 	op := &request.Operation{
 		Name:       opGetTemplateV2Common,
-		HTTPMethod: "POST",
+		HTTPMethod: "GET",
 		HTTPPath:   "/",
 	}
 
@@ -97,7 +97,7 @@ const opGetTemplateV2 = "GetTemplateV2"
 func (c *CPAAS) GetTemplateV2Request(input *GetTemplateV2Input) (req *request.Request, output *GetTemplateV2Output) {
 	op := &request.Operation{
 		Name:       opGetTemplateV2,
-		HTTPMethod: "POST",
+		HTTPMethod: "GET",
 		HTTPPath:   "/",
 	}
 
@@ -508,11 +508,29 @@ type ExtendAttrsForGetTemplateV2Output struct {
 
 	CreateFrom *string `type:"string"`
 
+	Description *string `type:"string"`
+
+	EndTime *string `type:"string"`
+
+	Label *string `type:"string"`
+
+	Latitude *string `type:"string"`
+
+	Longitude *string `type:"string"`
+
 	PhoneNumber *string `type:"string"`
 
 	PhoneType *string `type:"string"`
 
+	Postback *string `type:"string"`
+
+	StartTime *string `type:"string"`
+
 	TerminalOpenType *string `type:"string"`
+
+	Title *string `type:"string"`
+
+	UtcOffset *string `type:"string"`
 
 	Variable *string `type:"string"`
 
@@ -543,6 +561,36 @@ func (s *ExtendAttrsForGetTemplateV2Output) SetCreateFrom(v string) *ExtendAttrs
 	return s
 }
 
+// SetDescription sets the Description field's value.
+func (s *ExtendAttrsForGetTemplateV2Output) SetDescription(v string) *ExtendAttrsForGetTemplateV2Output {
+	s.Description = &v
+	return s
+}
+
+// SetEndTime sets the EndTime field's value.
+func (s *ExtendAttrsForGetTemplateV2Output) SetEndTime(v string) *ExtendAttrsForGetTemplateV2Output {
+	s.EndTime = &v
+	return s
+}
+
+// SetLabel sets the Label field's value.
+func (s *ExtendAttrsForGetTemplateV2Output) SetLabel(v string) *ExtendAttrsForGetTemplateV2Output {
+	s.Label = &v
+	return s
+}
+
+// SetLatitude sets the Latitude field's value.
+func (s *ExtendAttrsForGetTemplateV2Output) SetLatitude(v string) *ExtendAttrsForGetTemplateV2Output {
+	s.Latitude = &v
+	return s
+}
+
+// SetLongitude sets the Longitude field's value.
+func (s *ExtendAttrsForGetTemplateV2Output) SetLongitude(v string) *ExtendAttrsForGetTemplateV2Output {
+	s.Longitude = &v
+	return s
+}
+
 // SetPhoneNumber sets the PhoneNumber field's value.
 func (s *ExtendAttrsForGetTemplateV2Output) SetPhoneNumber(v string) *ExtendAttrsForGetTemplateV2Output {
 	s.PhoneNumber = &v
@@ -555,9 +603,33 @@ func (s *ExtendAttrsForGetTemplateV2Output) SetPhoneType(v string) *ExtendAttrsF
 	return s
 }
 
+// SetPostback sets the Postback field's value.
+func (s *ExtendAttrsForGetTemplateV2Output) SetPostback(v string) *ExtendAttrsForGetTemplateV2Output {
+	s.Postback = &v
+	return s
+}
+
+// SetStartTime sets the StartTime field's value.
+func (s *ExtendAttrsForGetTemplateV2Output) SetStartTime(v string) *ExtendAttrsForGetTemplateV2Output {
+	s.StartTime = &v
+	return s
+}
+
 // SetTerminalOpenType sets the TerminalOpenType field's value.
 func (s *ExtendAttrsForGetTemplateV2Output) SetTerminalOpenType(v string) *ExtendAttrsForGetTemplateV2Output {
 	s.TerminalOpenType = &v
+	return s
+}
+
+// SetTitle sets the Title field's value.
+func (s *ExtendAttrsForGetTemplateV2Output) SetTitle(v string) *ExtendAttrsForGetTemplateV2Output {
+	s.Title = &v
+	return s
+}
+
+// SetUtcOffset sets the UtcOffset field's value.
+func (s *ExtendAttrsForGetTemplateV2Output) SetUtcOffset(v string) *ExtendAttrsForGetTemplateV2Output {
+	s.UtcOffset = &v
 	return s
 }
 
@@ -704,6 +776,10 @@ func (s *ItemForGetTemplateV2Output) SetParamRight(v string) *ItemForGetTemplate
 type PageDTOListForGetTemplateV2Output struct {
 	_ struct{} `type:"structure"`
 
+	CardOrientation *string `type:"string"`
+
+	ImageAlignment *string `type:"string"`
+
 	PageElementDTOList []*PageElementDTOListForGetTemplateV2Output `type:"list"`
 
 	PageLinkList []*PageLinkListForGetTemplateV2Output `type:"list"`
@@ -721,6 +797,18 @@ func (s PageDTOListForGetTemplateV2Output) String() string {
 // GoString returns the string representation
 func (s PageDTOListForGetTemplateV2Output) GoString() string {
 	return s.String()
+}
+
+// SetCardOrientation sets the CardOrientation field's value.
+func (s *PageDTOListForGetTemplateV2Output) SetCardOrientation(v string) *PageDTOListForGetTemplateV2Output {
+	s.CardOrientation = &v
+	return s
+}
+
+// SetImageAlignment sets the ImageAlignment field's value.
+func (s *PageDTOListForGetTemplateV2Output) SetImageAlignment(v string) *PageDTOListForGetTemplateV2Output {
+	s.ImageAlignment = &v
+	return s
 }
 
 // SetPageElementDTOList sets the PageElementDTOList field's value.
@@ -914,6 +1002,8 @@ type TemplateListForGetTemplateV2Output struct {
 
 	PageDTOList []*PageDTOListForGetTemplateV2Output `type:"list"`
 
+	SendCountry *string `type:"string"`
+
 	ServiceNo *string `type:"string"`
 
 	SubAccountId *string `type:"string"`
@@ -992,6 +1082,12 @@ func (s *TemplateListForGetTemplateV2Output) SetOriginalText(v string) *Template
 // SetPageDTOList sets the PageDTOList field's value.
 func (s *TemplateListForGetTemplateV2Output) SetPageDTOList(v []*PageDTOListForGetTemplateV2Output) *TemplateListForGetTemplateV2Output {
 	s.PageDTOList = v
+	return s
+}
+
+// SetSendCountry sets the SendCountry field's value.
+func (s *TemplateListForGetTemplateV2Output) SetSendCountry(v string) *TemplateListForGetTemplateV2Output {
+	s.SendCountry = &v
 	return s
 }
 

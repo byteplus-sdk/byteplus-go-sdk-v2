@@ -168,7 +168,7 @@ func (s *DataForSendMessageOutput) SetMessageId(v string) *DataForSendMessageOut
 type PriorityForSendMessageInput struct {
 	_ struct{} `type:"structure" json:",omitempty"`
 
-	ChannelType *string `type:"string" json:",omitempty"`
+	ChannelType *string `type:"string" json:",omitempty" enum:"EnumOfChannelTypeForSendMessageInput"`
 
 	Failback *string `type:"string" json:",omitempty"`
 
@@ -238,6 +238,8 @@ func (s *PriorityForSendMessageInput) SetTimeout(v int32) *PriorityForSendMessag
 type SendMessageInput struct {
 	_ struct{} `type:"structure" json:",omitempty"`
 
+	BpRcsSender *string `type:"string" json:",omitempty"`
+
 	LanguageCode *string `type:"string" json:",omitempty"`
 
 	Params *string `type:"string" json:",omitempty"`
@@ -252,7 +254,11 @@ type SendMessageInput struct {
 	// Sid is a required field
 	Sid *string `type:"string" json:",omitempty" required:"true"`
 
+	SmsSender *string `type:"string" json:",omitempty"`
+
 	Tag *string `type:"string" json:",omitempty"`
+
+	WhatsappSender *string `type:"string" json:",omitempty"`
 }
 
 // String returns the string representation
@@ -279,6 +285,12 @@ func (s *SendMessageInput) Validate() error {
 		return invalidParams
 	}
 	return nil
+}
+
+// SetBpRcsSender sets the BpRcsSender field's value.
+func (s *SendMessageInput) SetBpRcsSender(v string) *SendMessageInput {
+	s.BpRcsSender = &v
+	return s
 }
 
 // SetLanguageCode sets the LanguageCode field's value.
@@ -317,9 +329,21 @@ func (s *SendMessageInput) SetSid(v string) *SendMessageInput {
 	return s
 }
 
+// SetSmsSender sets the SmsSender field's value.
+func (s *SendMessageInput) SetSmsSender(v string) *SendMessageInput {
+	s.SmsSender = &v
+	return s
+}
+
 // SetTag sets the Tag field's value.
 func (s *SendMessageInput) SetTag(v string) *SendMessageInput {
 	s.Tag = &v
+	return s
+}
+
+// SetWhatsappSender sets the WhatsappSender field's value.
+func (s *SendMessageInput) SetWhatsappSender(v string) *SendMessageInput {
+	s.WhatsappSender = &v
 	return s
 }
 
@@ -362,3 +386,26 @@ func (s *SendMessageOutput) SetSuccess(v bool) *SendMessageOutput {
 	s.Success = &v
 	return s
 }
+
+const (
+	// EnumOfChannelTypeForSendMessageInputWhatsApp is a EnumOfChannelTypeForSendMessageInput enum value
+	EnumOfChannelTypeForSendMessageInputWhatsApp = "WhatsApp"
+
+	// EnumOfChannelTypeForSendMessageInputSms is a EnumOfChannelTypeForSendMessageInput enum value
+	EnumOfChannelTypeForSendMessageInputSms = "SMS"
+
+	// EnumOfChannelTypeForSendMessageInputVms is a EnumOfChannelTypeForSendMessageInput enum value
+	EnumOfChannelTypeForSendMessageInputVms = "VMS"
+
+	// EnumOfChannelTypeForSendMessageInputAim is a EnumOfChannelTypeForSendMessageInput enum value
+	EnumOfChannelTypeForSendMessageInputAim = "AIM"
+
+	// EnumOfChannelTypeForSendMessageInputVolcSms is a EnumOfChannelTypeForSendMessageInput enum value
+	EnumOfChannelTypeForSendMessageInputVolcSms = "VOLC_SMS"
+
+	// EnumOfChannelTypeForSendMessageInputVolcRcs is a EnumOfChannelTypeForSendMessageInput enum value
+	EnumOfChannelTypeForSendMessageInputVolcRcs = "VOLC_RCS"
+
+	// EnumOfChannelTypeForSendMessageInputBpRcs is a EnumOfChannelTypeForSendMessageInput enum value
+	EnumOfChannelTypeForSendMessageInputBpRcs = "BP_RCS"
+)

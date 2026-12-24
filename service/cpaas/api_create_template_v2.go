@@ -194,7 +194,9 @@ type CreateTemplateV2Input struct {
 
 	BusinessType *string `type:"string" json:",omitempty"`
 
-	EnableShortUrl *string `type:"string" json:",omitempty"`
+	ChatbotId *string `type:"string" json:",omitempty"`
+
+	EnabledShortUrl *string `type:"string" json:",omitempty"`
 
 	Language *string `type:"string" json:",omitempty"`
 
@@ -202,8 +204,6 @@ type CreateTemplateV2Input struct {
 	SceneTemplateName *string `type:"string" json:",omitempty" required:"true"`
 
 	SendAudit *string `type:"string" json:",omitempty"`
-
-	Signature *string `type:"string" json:",omitempty"`
 
 	SubAccountId *string `type:"string" json:",omitempty"`
 
@@ -241,9 +241,15 @@ func (s *CreateTemplateV2Input) SetBusinessType(v string) *CreateTemplateV2Input
 	return s
 }
 
-// SetEnableShortUrl sets the EnableShortUrl field's value.
-func (s *CreateTemplateV2Input) SetEnableShortUrl(v string) *CreateTemplateV2Input {
-	s.EnableShortUrl = &v
+// SetChatbotId sets the ChatbotId field's value.
+func (s *CreateTemplateV2Input) SetChatbotId(v string) *CreateTemplateV2Input {
+	s.ChatbotId = &v
+	return s
+}
+
+// SetEnabledShortUrl sets the EnabledShortUrl field's value.
+func (s *CreateTemplateV2Input) SetEnabledShortUrl(v string) *CreateTemplateV2Input {
+	s.EnabledShortUrl = &v
 	return s
 }
 
@@ -262,12 +268,6 @@ func (s *CreateTemplateV2Input) SetSceneTemplateName(v string) *CreateTemplateV2
 // SetSendAudit sets the SendAudit field's value.
 func (s *CreateTemplateV2Input) SetSendAudit(v string) *CreateTemplateV2Input {
 	s.SendAudit = &v
-	return s
-}
-
-// SetSignature sets the Signature field's value.
-func (s *CreateTemplateV2Input) SetSignature(v string) *CreateTemplateV2Input {
-	s.Signature = &v
 	return s
 }
 
@@ -596,11 +596,29 @@ type ExtendAttrsForCreateTemplateV2Input struct {
 
 	CreateFrom *string `type:"string" json:",omitempty"`
 
+	Description *string `type:"string" json:",omitempty"`
+
+	EndTime *string `type:"string" json:",omitempty"`
+
+	Label *string `type:"string" json:",omitempty"`
+
+	Latitude *string `type:"string" json:",omitempty"`
+
+	Longitude *string `type:"string" json:",omitempty"`
+
 	PhoneNumber *string `type:"string" json:",omitempty"`
 
 	PhoneType *string `type:"string" json:",omitempty"`
 
+	Postback *string `type:"string" json:",omitempty"`
+
+	StartTime *string `type:"string" json:",omitempty"`
+
 	TerminalOpenType *string `type:"string" json:",omitempty"`
+
+	Title *string `type:"string" json:",omitempty"`
+
+	UtcOffset *string `type:"string" json:",omitempty"`
 
 	Variable *string `type:"string" json:",omitempty"`
 
@@ -631,6 +649,36 @@ func (s *ExtendAttrsForCreateTemplateV2Input) SetCreateFrom(v string) *ExtendAtt
 	return s
 }
 
+// SetDescription sets the Description field's value.
+func (s *ExtendAttrsForCreateTemplateV2Input) SetDescription(v string) *ExtendAttrsForCreateTemplateV2Input {
+	s.Description = &v
+	return s
+}
+
+// SetEndTime sets the EndTime field's value.
+func (s *ExtendAttrsForCreateTemplateV2Input) SetEndTime(v string) *ExtendAttrsForCreateTemplateV2Input {
+	s.EndTime = &v
+	return s
+}
+
+// SetLabel sets the Label field's value.
+func (s *ExtendAttrsForCreateTemplateV2Input) SetLabel(v string) *ExtendAttrsForCreateTemplateV2Input {
+	s.Label = &v
+	return s
+}
+
+// SetLatitude sets the Latitude field's value.
+func (s *ExtendAttrsForCreateTemplateV2Input) SetLatitude(v string) *ExtendAttrsForCreateTemplateV2Input {
+	s.Latitude = &v
+	return s
+}
+
+// SetLongitude sets the Longitude field's value.
+func (s *ExtendAttrsForCreateTemplateV2Input) SetLongitude(v string) *ExtendAttrsForCreateTemplateV2Input {
+	s.Longitude = &v
+	return s
+}
+
 // SetPhoneNumber sets the PhoneNumber field's value.
 func (s *ExtendAttrsForCreateTemplateV2Input) SetPhoneNumber(v string) *ExtendAttrsForCreateTemplateV2Input {
 	s.PhoneNumber = &v
@@ -643,9 +691,33 @@ func (s *ExtendAttrsForCreateTemplateV2Input) SetPhoneType(v string) *ExtendAttr
 	return s
 }
 
+// SetPostback sets the Postback field's value.
+func (s *ExtendAttrsForCreateTemplateV2Input) SetPostback(v string) *ExtendAttrsForCreateTemplateV2Input {
+	s.Postback = &v
+	return s
+}
+
+// SetStartTime sets the StartTime field's value.
+func (s *ExtendAttrsForCreateTemplateV2Input) SetStartTime(v string) *ExtendAttrsForCreateTemplateV2Input {
+	s.StartTime = &v
+	return s
+}
+
 // SetTerminalOpenType sets the TerminalOpenType field's value.
 func (s *ExtendAttrsForCreateTemplateV2Input) SetTerminalOpenType(v string) *ExtendAttrsForCreateTemplateV2Input {
 	s.TerminalOpenType = &v
+	return s
+}
+
+// SetTitle sets the Title field's value.
+func (s *ExtendAttrsForCreateTemplateV2Input) SetTitle(v string) *ExtendAttrsForCreateTemplateV2Input {
+	s.Title = &v
+	return s
+}
+
+// SetUtcOffset sets the UtcOffset field's value.
+func (s *ExtendAttrsForCreateTemplateV2Input) SetUtcOffset(v string) *ExtendAttrsForCreateTemplateV2Input {
+	s.UtcOffset = &v
 	return s
 }
 
@@ -700,6 +772,10 @@ func (s *ItemForCreateTemplateV2Input) SetParamRight(v string) *ItemForCreateTem
 type PageDTOListForCreateTemplateV2Input struct {
 	_ struct{} `type:"structure" json:",omitempty"`
 
+	CardOrientation *string `type:"string" json:",omitempty"`
+
+	ImageAlignment *string `type:"string" json:",omitempty"`
+
 	PageElementDTOList []*PageElementDTOListForCreateTemplateV2Input `type:"list"`
 
 	PageLinkList []*PageLinkListForCreateTemplateV2Input `type:"list"`
@@ -717,6 +793,18 @@ func (s PageDTOListForCreateTemplateV2Input) String() string {
 // GoString returns the string representation
 func (s PageDTOListForCreateTemplateV2Input) GoString() string {
 	return s.String()
+}
+
+// SetCardOrientation sets the CardOrientation field's value.
+func (s *PageDTOListForCreateTemplateV2Input) SetCardOrientation(v string) *PageDTOListForCreateTemplateV2Input {
+	s.CardOrientation = &v
+	return s
+}
+
+// SetImageAlignment sets the ImageAlignment field's value.
+func (s *PageDTOListForCreateTemplateV2Input) SetImageAlignment(v string) *PageDTOListForCreateTemplateV2Input {
+	s.ImageAlignment = &v
+	return s
 }
 
 // SetPageElementDTOList sets the PageElementDTOList field's value.
@@ -910,6 +998,8 @@ type TemplateListForCreateTemplateV2Input struct {
 
 	PageDTOList []*PageDTOListForCreateTemplateV2Input `type:"list"`
 
+	SendCountry *string `type:"string" json:",omitempty"`
+
 	ServiceNo *string `type:"string" json:",omitempty"`
 
 	SubAccountId *string `type:"string" json:",omitempty"`
@@ -988,6 +1078,12 @@ func (s *TemplateListForCreateTemplateV2Input) SetOriginalText(v string) *Templa
 // SetPageDTOList sets the PageDTOList field's value.
 func (s *TemplateListForCreateTemplateV2Input) SetPageDTOList(v []*PageDTOListForCreateTemplateV2Input) *TemplateListForCreateTemplateV2Input {
 	s.PageDTOList = v
+	return s
+}
+
+// SetSendCountry sets the SendCountry field's value.
+func (s *TemplateListForCreateTemplateV2Input) SetSendCountry(v string) *TemplateListForCreateTemplateV2Input {
+	s.SendCountry = &v
 	return s
 }
 
